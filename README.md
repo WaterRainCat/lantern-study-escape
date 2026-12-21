@@ -8,9 +8,10 @@ A point-and-click escape room for the desktop browser. The lighthouse lamp
 died at **7:42**, the keeper is ashore, and the mail ship is feeling for the
 harbour through a midnight storm — past the reef, in the dark. The only soul
 left on duty is **Miso**, the keeper's cat: star on her forehead, red scarf,
-strong opinions about seagulls. Four hand-painted rooms, seven linked
-puzzles, one soaked matchbox. Relight the great lamp before the ship finds
-the rocks. Pure static files, no network, no libraries: every room is drawn
+strong opinions about seagulls. Five hand-painted rooms, nine linked
+puzzles, one soaked matchbox — and five little brass stars hidden, one in
+each room, for the cat who looks. Relight the great lamp before the ship
+finds the rocks. Pure static files, no network, no libraries: every room is drawn
 procedurally on a 2D canvas and every sound — rain, thunder, locks, the
 gull, the lamp catching — is synthesised with WebAudio.
 
@@ -27,12 +28,16 @@ gull, the lamp catching — is synthesised with WebAudio.
 3. **The Cellar** — stone, a chalk scrawl, and three coloured valves above
    the oil barrel. Bring a lit lantern; the dark down there is not
    decorative.
-4. **The Lamp Room** — the glass crown of the lighthouse: a sooty Fresnel
+4. **The Watch Room** — halfway up the tower: a porthole where the mail
+   ship flies her signal flags, a locked signal-flag locker, the harbour
+   signal chart, a fog bell, and an iron hatch to the lamp room held shut
+   by a counterweight basket. Eight stone, the plaque says. Exactly.
+5. **The Lamp Room** — the glass crown of the lighthouse: a sooty Fresnel
    lens with three turning rings, an oil gauge, a wick window, an empty
    crank socket, and the ship's red light blinking closer.
 
 ![The kitchen: a seagull with the iron key, regarding Miso the way bankers regard weather](screenshots/2-gull.jpg)
-![The cellar by lantern light: chalk, three valves, and the oil barrel](screenshots/3-cellar.jpg)
+![The watch room: signal flags, the home-signal chart, fog bell, winch and counterweights under the iron hatch](screenshots/3-watch.jpg)
 ![The great lamp relit, beam sweeping the storm as the mail ship answers](screenshots/4-lamp-lit.jpg)
 
 ## How it plays
@@ -44,13 +49,22 @@ gull, the lamp catching — is synthesised with WebAudio.
   it there. Carrying the right item and clicking the right place also just
   works — the game is about deduction, not inventory wrestling.
 - **Every clue lives in the rooms.** The logbook hints rather than answers
-  — the stopped clock, the painting, the chalk and the labels on crates
-  hold the actual solutions. Nothing needs guessing, no dead ends.
+  — the stopped clock, the painting, the chalk, the signal chart and the
+  brass plaque hold the actual solutions. Nothing needs guessing, no dead
+  ends. Solved puzzles celebrate with a shower of sparks; hotspots glint
+  softly so the room itself teaches where to click.
+- **Five brass stars + nine achievements.** One star glints in each room
+  for the cat who looks, and the night's best moments — negotiating with
+  the gull, reading the flags, balancing the counterweight — earn named
+  achievements, shown on the victory screen.
 - **Three-tier hints** (`H` or the Hint button): a nudge, then a pointer,
-  then the plain answer. The objective line always says what "now" is.
+  then the plain answer. The objective line always says what "now" is,
+  and progress pips under it track the night stage by stage.
 - **Timer + grade** (S–C) on the victory screen, counting hints against
-  you — but the night never truly runs out. Progress **auto-saves** in your
-  browser; Continue picks the storm back up where you left it.
+  you and brass stars for you — but the night never truly runs out.
+  Progress **auto-saves** in your browser; Continue picks the storm back
+  up where you left it (saves from before the watch room existed are
+  migrated safely).
 
 <details>
 <summary>Puzzle chain overview (spoiler-light)</summary>
@@ -58,9 +72,12 @@ gull, the lamp catching — is synthesised with WebAudio.
 Drawer code from the stopped clock and logbook → damp matches dried at the
 fireplace → bookcase order from the painting (secret shelf) → lantern lit
 for the cellar → sardine traded to the gull for the iron key → cellar
-valves in the chalk's order, oil can filled, wick from its crate → lens
-wiped with the cloth hidden under the rug → three lens rings aligned →
-oil, wick, crank wound three turns, and one dry match.
+valves in the chalk's order, oil can filled, wick from its crate → watch
+room: signal flags raised in the chart's home-signal order to open the
+locker (winch handle inside) → counterweight basket loaded to exactly
+eight stone, winch pulled, iron hatch raised → lens wiped with the cloth
+hidden under the rug → three lens rings aligned → oil, wick, crank wound
+three turns, and one dry match.
 
 </details>
 
@@ -71,7 +88,7 @@ oil, wick, crank wound three turns, and one dry match.
 | Mouse / touch | Click hotspots, items, puzzle pieces |
 | `1`–`9` | Select / examine inventory item |
 | `H` | Hint (three tiers) |
-| `←` `→` `↑` `↓` | Move between rooms |
+| `←` `→` `↑` `↓` | Move between rooms (study ⇄ kitchen ⇄ cellar, study ⇄ watch ⇄ lamp) |
 | `Esc` | Close puzzle / deselect |
 | `M` | Mute |
 
@@ -87,9 +104,9 @@ Everything loads from `game/` itself; it plays fully offline.
 ## Layout
 
 - `game/index.html` + `game/src/` — the game, split by job: `art.js`
-  (procedural room painting + Miso), `game.js` (rooms, hotspots, the seven
-  puzzles, hints, save), `main.js` (screens, dialog, satchel, modals,
-  input), `audio.js` (synthesised WebAudio), `style.css`.
+  (procedural room painting + Miso), `game.js` (rooms, hotspots, the nine
+  puzzles, stars, achievements, hints, save), `main.js` (screens, dialog,
+  satchel, modals, input), `audio.js` (synthesised WebAudio), `style.css`.
 - `main.ts` — the make.fun hand-in program: copies `game/` and
   `screenshots/` to `/output` and writes `dossier.json` via
   `vendor/makefun-game.ts`.

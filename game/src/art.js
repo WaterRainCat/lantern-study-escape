@@ -171,6 +171,28 @@
     }
     c.restore();
   }
+  // One little brass star glints in every room until Miso collects it.
+  function brassStar(c, x, y, t) {
+    const pulse = 0.72 + Math.sin(t * 3.2 + x * 0.01) * 0.28;
+    glow(c, x, y, 52, 'rgba(255,214,130,0.9)', 0.5 * pulse);
+    c.save(); c.translate(x, y); c.rotate(Math.sin(t * 1.6 + x) * 0.14);
+    c.fillStyle = '#f2c14e';
+    c.strokeStyle = 'rgba(120,74,10,0.85)'; c.lineWidth = 1.8;
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5 - Math.PI / 2, rad = i % 2 ? 8 : 19;
+      c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(0, 0, 4.2, 0, 7); c.fill();
+    // four-point sparkle, breathing
+    c.strokeStyle = 'rgba(255,243,196,' + (0.55 * pulse) + ')'; c.lineWidth = 2; c.lineCap = 'round';
+    const sp = 24 + pulse * 8;
+    c.beginPath();
+    c.moveTo(-sp, 0); c.lineTo(sp, 0); c.moveTo(0, -sp); c.lineTo(0, sp);
+    c.stroke();
+    c.restore();
+  }
   function vignette(c, strength) {
     const g = c.createRadialGradient(W / 2, H / 2 - 40, H * 0.42, W / 2, H / 2, W * 0.72);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,6,14,' + (strength || 0.5) + ')');
@@ -435,6 +457,7 @@
     c.fillStyle = '#e6d3a3'; c.font = 'italic 13px Georgia, serif'; c.textAlign = 'center';
     c.fillText('MISO', 90, 573);
     c.restore();
+    if (!S.flags.star_study) brassStar(c, 983, 335, t);
     dust(c, t, 21, 30, true);
     glow(c, 128, 402, 240, 'rgba(255,176,66,0.7)', 0.32);
     vignette(c, 0.42);
@@ -604,6 +627,7 @@
     c.font = '600 14px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = '#e6d3a3';
     c.fillText('CELLAR ↓  (mind the dark)', 540, 532);
     c.restore();
+    if (!S.flags.star_kitchen) brassStar(c, 363, 239, t);
     dust(c, t, 43, 24, true);
     vignette(c, 0.44);
   }
@@ -736,6 +760,7 @@
     c.fillStyle = 'rgba(255,190,90,0.28)';
     c.beginPath(); c.ellipse(880 + Math.sin(t * 2.2) * 8, 578, 44, 6, 0, 0, 7); c.fill();
     c.restore();
+    if (!S.flags.star_cellar) brassStar(c, 1025, 143, t);
     dust(c, t, 73, 18, false);
     vignette(c, 0.62);
   }
@@ -931,17 +956,349 @@
     c.beginPath(); c.moveTo(106, 532); c.quadraticCurveTo(146, 514, 182, 524); c.stroke();
     c.fillStyle = '#b23a3a'; c.beginPath(); c.arc(162, 502, 4, 0, 7); c.fill();
     c.restore();
+    if (!S.flags.star_lamp) brassStar(c, 1147, 453, t);
     dust(c, t, 107, 20, true);
     vignette(c, 0.36);
+  }
+
+  // The watch room: halfway up the tower, between the study stair and
+  // the iron hatch to the lamp. Signal flags, a fog bell, a winch and
+  // its counterweights — the keeper's working floor.
+  function watchRoom(c, S, t) {
+    wallStone(c, 131);
+    floorWood(c, '#4c3a26', '#281a0c', 132);
+    // curved tower wall shading: darker at the edges, lamplit centre
+    grad(c, 0, 0, W, FLOOR, [[0, 'rgba(6,8,16,0.55)'], [0.22, 'rgba(6,8,16,0)'], [0.78, 'rgba(6,8,16,0)'], [1, 'rgba(6,8,16,0.55)']], false);
+    rug(c, 380, 552, 300, 44, '#2e4666', '#c9a45c', false);
+
+    function flagIcon(x, y, w, h, color, symbol) {
+      c.save();
+      c.fillStyle = color;
+      c.beginPath();
+      c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y - h * 0.16, x + w, y + h * 0.08);
+      c.lineTo(x + w, y + h * 0.92);
+      c.quadraticCurveTo(x + w / 2, y + h * 1.08, x, y + h);
+      c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(20,14,8,0.5)'; c.lineWidth = 1.6; c.stroke();
+      c.strokeStyle = '#fdf3d8'; c.fillStyle = '#fdf3d8'; c.lineWidth = Math.max(2, w * 0.07); c.lineCap = 'round';
+      const cx = x + w / 2, cy = y + h / 2;
+      if (symbol === 'wave') {
+        c.beginPath();
+        for (let px = -w * 0.3; px <= w * 0.3; px += 3) {
+          const py = cy + Math.sin(px * 0.22) * h * 0.13;
+          if (px === -w * 0.3) c.moveTo(cx + px, py); else c.lineTo(cx + px, py);
+        }
+        c.stroke();
+      } else if (symbol === 'moon') {
+        c.beginPath(); c.arc(cx, cy, w * 0.24, Math.PI * 0.35, Math.PI * 1.65); c.stroke();
+        c.beginPath(); c.arc(cx + w * 0.13, cy, w * 0.19, Math.PI * 1.5, Math.PI * 0.5, true); c.stroke();
+      } else if (symbol === 'star') {
+        c.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = i * Math.PI / 5 - Math.PI / 2, rad = i % 2 ? w * 0.11 : w * 0.26;
+          c.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+        }
+        c.closePath(); c.fill();
+      } else { // anchor
+        c.beginPath(); c.arc(cx, cy - h * 0.22, w * 0.1, 0, 7); c.stroke();
+        c.beginPath(); c.moveTo(cx, cy - h * 0.12); c.lineTo(cx, cy + h * 0.26); c.stroke();
+        c.beginPath(); c.arc(cx, cy + h * 0.05, w * 0.26, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+      }
+      c.restore();
+    }
+
+    // porthole: storm, reef, and the ship flying the home signal
+    c.save();
+    c.beginPath(); c.arc(210, 198, 96, 0, 7); c.clip();
+    grad(c, 114, 102, 192, 192, [[0, '#101a33'], [0.6, '#1b2c4d'], [1, '#27405e']]);
+    c.fillStyle = '#e8eefc'; c.beginPath(); c.arc(268, 140, 17, 0, 7); c.fill();
+    glow(c, 268, 140, 74, 'rgba(220,232,255,0.8)', 0.5);
+    grad(c, 114, 228, 192, 66, [[0, '#16324a'], [1, '#0b1e30']]);
+    c.strokeStyle = 'rgba(190,220,255,0.5)'; c.lineWidth = 2;
+    for (let i = 0; i < 4; i++) {
+      const wy = 240 + i * 13, ph = t * (1.5 + i * 0.3) + i * 2;
+      c.beginPath();
+      for (let px = 0; px <= 192; px += 14) c.lineTo(114 + px, wy + Math.sin(ph + px * 0.05) * 3);
+      c.stroke();
+    }
+    const sx = 196, sy = 226 + Math.sin(t * 0.9) * 3;
+    c.fillStyle = '#0a1424';
+    c.beginPath(); c.moveTo(sx - 52, sy); c.lineTo(sx + 56, sy); c.lineTo(sx + 40, sy + 17); c.lineTo(sx - 36, sy + 17); c.closePath(); c.fill();
+    c.fillRect(sx - 3, sy - 58, 5, 58);
+    c.fillStyle = 'rgba(226,234,248,0.88)';
+    c.beginPath(); c.moveTo(sx + 4, sy - 52); c.lineTo(sx + 4, sy - 8); c.lineTo(sx + 34, sy - 8); c.closePath(); c.fill();
+    // her signal flags, snapping: wave, moon, star
+    flagIcon(sx + 6, sy - 76, 26, 19, '#2e8b8b', 'wave');
+    flagIcon(sx + 6, sy - 54, 26, 19, '#e8a33d', 'moon');
+    flagIcon(sx + 6, sy - 32, 26, 19, '#7d5ba6', 'star');
+    const blink = Math.sin(t * 2.4) > 0.55;
+    glow(c, sx - 40, sy - 8, blink ? 30 : 12, 'rgba(255,90,80,0.9)', blink ? 0.8 : 0.35);
+    c.fillStyle = '#ff6b5e'; c.beginPath(); c.arc(sx - 40, sy - 8, 3.6, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(200,222,255,0.4)'; c.lineWidth = 1.4;
+    const rr2 = rng(137);
+    for (let i = 0; i < 30; i++) {
+      const rx = 120 + rr2() * 180, ry = 106 + ((rr2() * 180 + t * (48 + rr2() * 56)) % 180);
+      c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx - 3, ry + 12 + rr2() * 10); c.stroke();
+    }
+    c.restore();
+    c.strokeStyle = '#8a6c34'; c.lineWidth = 13;
+    c.beginPath(); c.arc(210, 198, 100, 0, 7); c.stroke();
+    c.strokeStyle = '#c9a45c'; c.lineWidth = 3;
+    c.beginPath(); c.arc(210, 198, 93, 0, 7); c.stroke();
+    c.fillStyle = '#d8b96a';
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5;
+      c.beginPath(); c.arc(210 + Math.cos(a) * 100, 198 + Math.sin(a) * 100, 4.4, 0, 7); c.fill();
+    }
+    c.font = 'italic 13.5px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = '#cbb27a';
+    c.fillText('the ship, signalling home', 210, 322);
+
+    // keeper's coat & sou'wester on pegs
+    c.save();
+    c.fillStyle = '#3c2712'; rr(c, 118, 348, 176, 16, 6); c.fill();
+    [146, 206, 266].forEach(px => { c.fillStyle = '#c9a45c'; c.beginPath(); c.arc(px, 356, 6, 0, 7); c.fill(); });
+    const sway = Math.sin(t * 0.9) * 2;
+    c.fillStyle = '#c9862a'; // oilskin coat
+    c.beginPath();
+    c.moveTo(176 + sway, 362); c.quadraticCurveTo(140, 392, 146, 520);
+    c.quadraticCurveTo(176, 538, 210, 520); c.quadraticCurveTo(216, 392, 192 + sway, 362);
+    c.closePath(); c.fill();
+    c.fillStyle = 'rgba(90,52,10,0.55)'; c.fillRect(172 + sway, 380, 5, 138);
+    c.fillStyle = '#a86e20'; rr(c, 150, 468, 26, 30, 5); c.fill(); rr(c, 186, 468, 26, 30, 5); c.fill();
+    c.fillStyle = '#8a5a16'; // sou'wester
+    c.beginPath(); c.ellipse(258, 392, 40, 13, -0.14, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(258, 380, 24, 17, -0.1, Math.PI, 0); c.fill();
+    c.strokeStyle = '#b23a3a'; c.lineWidth = 9; c.lineCap = 'round'; // spare scarf
+    c.beginPath(); c.moveTo(128, 366); c.quadraticCurveTo(120, 420, 130, 470 + Math.sin(t * 1.7) * 4); c.stroke();
+    c.restore();
+
+    // signal-flag locker
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,0.45)'; rr(c, 360, 168, 238, 292, 8); c.fill();
+    grad(c, 352, 158, 238, 292, [[0, '#4a3018'], [1, '#2e1c0c']]);
+    c.strokeStyle = '#1e1206'; c.lineWidth = 4; rr(c, 352, 158, 238, 292, 6); c.stroke();
+    grad(c, 368, 196, 206, 196, [[0, '#1c1206'], [1, '#100a03']]);
+    const flagDefs = [
+      ['wave', '#2e8b8b'], ['moon', '#e8a33d'], ['star', '#7d5ba6'], ['anchor', '#c0392b']
+    ];
+    flagDefs.forEach((fd, i) => {
+      const fx = 382 + i * 50;
+      c.strokeStyle = 'rgba(220,200,160,0.65)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(fx + 20, 200); c.lineTo(fx + 20, 214); c.stroke();
+      flagIcon(fx, 214 + Math.sin(t * 1.8 + i * 1.4) * 2, 42, 58, fd[1], fd[0]);
+      c.font = 'italic 12.5px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = '#e6d3a3';
+      c.fillText(fd[0], fx + 21, 296);
+    });
+    // folded flags shelf + the winch handle, until taken
+    c.fillStyle = '#5d4023'; c.fillRect(368, 312, 206, 9);
+    flagDefs.forEach((fd, i) => {
+      c.fillStyle = fd[1]; rr(c, 380 + i * 34, 330, 30, 20, 4); c.fill();
+      c.fillStyle = 'rgba(255,246,220,0.35)'; c.fillRect(380 + i * 34, 336, 30, 3);
+    });
+    if (S.flags.signalOpen && !S.flags.winchTaken) {
+      glow(c, 528, 348, 62, 'rgba(255,214,130,0.9)', 0.55);
+      c.strokeStyle = '#c8ccd6'; c.lineWidth = 8; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(506, 372); c.lineTo(506, 334); c.lineTo(544, 334); c.lineTo(544, 356); c.stroke();
+      c.fillStyle = '#8a4a2a'; rr(c, 535, 352, 18, 28, 7); c.fill();
+    }
+    if (S.flags.signalOpen) { // door swung wide
+      c.fillStyle = 'rgba(70,48,24,0.92)';
+      c.beginPath(); c.moveTo(352, 196); c.lineTo(306, 224); c.lineTo(306, 404); c.lineTo(352, 392); c.closePath(); c.fill();
+      c.strokeStyle = '#c9a45c'; c.lineWidth = 2.4; c.stroke();
+    } else {
+      c.fillStyle = 'rgba(170,205,235,0.13)'; rr(c, 368, 196, 206, 196, 5); c.fill();
+      c.strokeStyle = 'rgba(220,238,255,0.28)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(396, 384); c.lineTo(492, 204); c.stroke();
+      c.fillStyle = '#22242e'; rr(c, 452, 400, 38, 32, 6); c.fill();
+      c.strokeStyle = '#9aa4b8'; c.lineWidth = 5;
+      c.beginPath(); c.arc(471, 400, 12, Math.PI, 0); c.stroke();
+      c.fillStyle = '#d8b96a'; c.beginPath(); c.arc(471, 414, 4.6, 0, 7); c.fill();
+    }
+    c.font = '600 15px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = '#f3dfae';
+    c.fillText('SIGNAL FLAGS', 471, 184);
+    c.font = 'italic 12.5px Georgia, serif'; c.fillStyle = '#cbb27a';
+    c.fillText(S.flags.signalOpen ? 'the home signal opened it' : 'locked by a signal latch', 471, 470);
+    c.restore();
+
+    // harbour signal chart — the clue, in pictures
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,0.4)'; rr(c, 636, 112, 232, 178, 8); c.fill();
+    grad(c, 628, 104, 232, 178, [[0, '#e8dfc8'], [1, '#d8c8a4']]);
+    c.strokeStyle = '#8a6c34'; c.lineWidth = 4; rr(c, 628, 104, 232, 178, 6); c.stroke();
+    c.font = '700 15px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = '#5a3418';
+    c.fillText('THE HOME SIGNAL', 744, 132);
+    flagIcon(654, 148, 52, 44, '#2e8b8b', 'wave');
+    flagIcon(718, 148, 52, 44, '#e8a33d', 'moon');
+    flagIcon(782, 148, 52, 44, '#7d5ba6', 'star');
+    c.font = '700 19px Georgia, serif'; c.fillStyle = '#7a3b2e';
+    c.fillText('→', 712, 178); c.fillText('→', 776, 178);
+    c.font = 'italic 13.5px Georgia, serif'; c.fillStyle = '#5a4126';
+    c.fillText('wave · moon · star — raise them in order', 744, 220);
+    flagIcon(684, 234, 30, 25, '#c0392b', 'anchor');
+    c.font = 'italic 12.5px Georgia, serif'; c.textAlign = 'left';
+    c.fillText('anchor means stay away', 722, 252);
+    c.textAlign = 'center';
+    c.restore();
+
+    // fog bell on its beam
+    c.save();
+    c.fillStyle = '#3c2712'; c.fillRect(646, 318, 182, 16);
+    const swing = Math.sin(t * 1.1) * 0.045;
+    c.translate(737, 334); c.rotate(swing);
+    c.strokeStyle = '#a8845a'; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 26); c.stroke();
+    const bellG = c.createLinearGradient(-44, 0, 44, 0);
+    bellG.addColorStop(0, '#8a6c34'); bellG.addColorStop(0.45, '#e8c87a'); bellG.addColorStop(1, '#7a5c28');
+    c.fillStyle = bellG;
+    c.beginPath();
+    c.moveTo(-14, 26); c.quadraticCurveTo(-40, 58, -46, 104);
+    c.lineTo(46, 104); c.quadraticCurveTo(40, 58, 14, 26);
+    c.closePath(); c.fill();
+    c.fillStyle = '#6e5326'; rr(c, -50, 100, 100, 13, 6); c.fill();
+    c.fillStyle = '#4a3a1a'; c.beginPath(); c.arc(0, 122, 9, 0, 7); c.fill();
+    c.strokeStyle = '#a8845a'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(38, 60); c.quadraticCurveTo(58, 110, 52, 158); c.stroke();
+    c.restore();
+    c.font = 'italic 13px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = '#cbb27a';
+    c.fillText('the fog bell', 737, 502);
+
+    // wall lantern, keeping the watch room kind
+    lantern(c, 614, 356, 0.72, true, t);
+    glow(c, 614, 356, 210, 'rgba(255,176,66,0.7)', 0.3);
+
+    // iron hatch to the lamp room + brass plaque
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,0.5)'; rr(c, 1014, 148, 190, 360, 12); c.fill();
+    if (S.flags.hatchOpen) {
+      grad(c, 1006, 140, 190, 360, [[0, '#2c4a6e'], [1, '#16263f']]);
+      glow(c, 1101, 260, 190, 'rgba(255,214,130,0.85)', 0.5);
+      c.fillStyle = '#f3e8cf'; // stair treads rising into the light
+      for (let i = 0; i < 5; i++) c.fillRect(1024 + i * 8, 452 - i * 52, 150 - i * 14, 13);
+      c.font = '600 15px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = '#fdf3d8';
+      c.fillText('↑ TO THE LAMP', 1101, 182);
+      // the swung-open iron door, edge-on at the side
+      c.fillStyle = '#33363f';
+      c.beginPath(); c.moveTo(1006, 140); c.lineTo(962, 176); c.lineTo(962, 472); c.lineTo(1006, 500); c.closePath(); c.fill();
+      c.strokeStyle = '#c9a45c'; c.lineWidth = 2.4; c.stroke();
+    } else {
+      grad(c, 1006, 140, 190, 360, [[0, '#3a3e4a'], [1, '#1e2028']]);
+      c.strokeStyle = '#101216'; c.lineWidth = 4; rr(c, 1006, 140, 190, 360, 12); c.stroke();
+      c.strokeStyle = 'rgba(200,210,225,0.22)'; c.lineWidth = 2.4;
+      rr(c, 1024, 158, 154, 150, 10); c.stroke();
+      rr(c, 1024, 330, 154, 150, 10); c.stroke();
+      c.fillStyle = '#c8ccd6';
+      [[1022, 156], [1180, 156], [1022, 484], [1180, 484], [1022, 320], [1180, 320]].forEach(p => {
+        c.beginPath(); c.arc(p[0], p[1], 5, 0, 7); c.fill();
+      });
+      // hatch wheel
+      c.save(); c.translate(1101, 318);
+      c.strokeStyle = '#c9a45c'; c.lineWidth = 8;
+      c.beginPath(); c.arc(0, 0, 42, 0, 7); c.stroke();
+      c.lineWidth = 6; c.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + 0.4;
+        c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(a) * 42, Math.sin(a) * 42); c.stroke();
+      }
+      c.fillStyle = '#22242c'; c.beginPath(); c.arc(0, 0, 12, 0, 7); c.fill();
+      c.restore();
+      c.font = '600 15px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = '#e6d3a3';
+      c.fillText('LAMP ROOM ↑', 1101, 190);
+    }
+    // brass plaque: the exact load
+    c.fillStyle = '#8a6c34'; rr(c, 1028, 516, 146, 40, 7); c.fill();
+    c.fillStyle = '#2c1d0e'; c.font = '700 14.5px Georgia, serif'; c.textAlign = 'center';
+    c.fillText('COUNTERWEIGHT', 1101, 534);
+    c.font = 'italic 13px Georgia, serif';
+    c.fillText('eight stone, exactly', 1101, 550);
+    c.restore();
+
+    // pulley, chain and counterweight basket (sinks as it loads)
+    const total = (S.weights || []).reduce((a, b) => a + b, 0);
+    const basketY = S.flags.hatchOpen ? 428 : 268 + total * 13;
+    c.save();
+    c.strokeStyle = '#454a56'; c.lineWidth = 9;
+    c.beginPath(); c.moveTo(904, 470); c.lineTo(958, 96); c.lineTo(1101, 140); c.stroke();
+    c.fillStyle = '#22242c'; c.beginPath(); c.arc(958, 96, 21, 0, 7); c.fill();
+    c.strokeStyle = '#c9a45c'; c.lineWidth = 3.4; c.beginPath(); c.arc(958, 96, 21, 0, 7); c.stroke();
+    c.strokeStyle = 'rgba(200,210,225,0.75)'; c.lineWidth = 3.4;
+    c.setLineDash([7, 5]);
+    c.beginPath(); c.moveTo(958, 117); c.lineTo(958, basketY); c.stroke();
+    c.setLineDash([]);
+    // basket
+    c.strokeStyle = '#6e5326'; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(958, basketY); c.lineTo(920, basketY + 30); c.moveTo(958, basketY); c.lineTo(996, basketY + 30); c.stroke();
+    grad(c, 916, basketY + 30, 84, 44, [[0, '#5d4023'], [1, '#3c2712']]);
+    c.strokeStyle = '#241608'; c.lineWidth = 3; rr(c, 916, basketY + 30, 84, 44, 5); c.stroke();
+    c.strokeStyle = 'rgba(20,12,4,0.55)'; c.lineWidth = 2.4;
+    [937, 958, 979].forEach(bx => { c.beginPath(); c.moveTo(bx, basketY + 32); c.lineTo(bx, basketY + 72); c.stroke(); });
+    c.strokeStyle = 'rgba(255,220,170,0.25)';
+    c.beginPath(); c.moveTo(918, basketY + 44); c.lineTo(998, basketY + 44); c.stroke();
+    (S.weights || []).forEach((wgt, i) => {
+      const wx = 928 + i * 24;
+      c.fillStyle = '#39424e'; rr(c, wx, basketY + 8, 22, 26, 6); c.fill();
+      c.fillStyle = '#e6d3a3'; c.font = '700 13px Georgia, serif'; c.textAlign = 'center';
+      c.fillText(String(wgt), wx + 11, basketY + 26);
+    });
+    c.font = 'italic 12.5px Georgia, serif'; c.fillStyle = '#cbb27a';
+    c.fillText(total + ' / 8 stone', 958, basketY + 92);
+    c.restore();
+
+    // winch with drum; handle appears once seated
+    c.save();
+    c.fillStyle = 'rgba(0,0,0,0.45)'; c.beginPath(); c.ellipse(904, 572, 86, 13, 0, 0, 7); c.fill();
+    grad(c, 848, 470, 112, 96, [[0, '#3a3e4a'], [1, '#1e2028']]);
+    c.strokeStyle = '#101216'; c.lineWidth = 4; rr(c, 848, 470, 112, 96, 9); c.stroke();
+    c.fillStyle = '#6e5326'; c.beginPath(); c.arc(904, 506, 34, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(200,210,225,0.8)'; c.lineWidth = 3.4;
+    [26, 19, 12].forEach(rad => { c.beginPath(); c.arc(904, 506, rad, 0, 7); c.stroke(); });
+    c.fillStyle = '#22242c'; c.beginPath(); c.arc(904, 506, 9, 0, 7); c.fill();
+    if (S.flags.winchIn) {
+      c.save(); c.translate(904, 506);
+      c.rotate(S.flags.hatchOpen ? 2.4 : 0.7);
+      c.strokeStyle = '#c8ccd6'; c.lineWidth = 9; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(48, 0); c.lineTo(48, 34); c.stroke();
+      c.fillStyle = '#8a4a2a'; rr(c, 39, 30, 18, 30, 7); c.fill();
+      c.restore();
+    } else {
+      c.fillStyle = '#0e1016'; rr(c, 892, 494, 24, 24, 5); c.fill();
+      c.strokeStyle = 'rgba(230,211,163,0.6)'; c.lineWidth = 2.4; rr(c, 892, 494, 24, 24, 5); c.stroke();
+    }
+    c.font = 'italic 13px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = '#e6d3a3';
+    c.fillText(S.flags.hatchOpen ? 'the winch, triumphant' : (S.flags.winchIn ? 'the winch — load & pull' : 'the winch (no handle)'), 904, 588);
+    c.restore();
+
+    // iron counterweights on the floorboards (absent while in the basket)
+    c.save();
+    [2, 3, 4, 5].forEach((wgt, i) => {
+      const wx = 618 + i * 58, inBasket = (S.weights || []).indexOf(wgt) >= 0;
+      if (inBasket) {
+        c.strokeStyle = 'rgba(230,211,163,0.3)'; c.lineWidth = 2; c.setLineDash([5, 5]);
+        rr(c, wx, 530, 48, 48, 9); c.stroke(); c.setLineDash([]);
+        return;
+      }
+      c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(wx + 24, 582, 28, 7, 0, 0, 7); c.fill();
+      grad(c, wx, 530, 48, 48, [[0, '#4a5462'], [1, '#262c36']]);
+      c.strokeStyle = '#14181f'; c.lineWidth = 3; rr(c, wx, 530, 48, 48, 9); c.stroke();
+      c.strokeStyle = '#39424e'; c.lineWidth = 6;
+      c.beginPath(); c.arc(wx + 24, 530, 12, Math.PI, 0); c.stroke();
+      c.fillStyle = '#e6d3a3'; c.font = '700 21px Georgia, serif'; c.textAlign = 'center';
+      c.fillText(String(wgt), wx + 24, 564);
+    });
+    c.restore();
+
+    if (!S.flags.star_watch) brassStar(c, 621, 493, t);
+    dust(c, t, 139, 22, true);
+    vignette(c, 0.5);
   }
 
   function drawScene(c, S, t) {
     if (S.room === 'study') study(c, S, t);
     else if (S.room === 'kitchen') kitchen(c, S, t);
     else if (S.room === 'cellar') cellar(c, S, t);
+    else if (S.room === 'watch') watchRoom(c, S, t);
     else lampRoom(c, S, t);
   }
 
   window.LS = window.LS || {};
-  window.LS.art = { drawScene, drawCat, lantern, rr, glow, grad, W, H, FLOOR };
+  window.LS.art = { drawScene, drawCat, lantern, brassStar, rr, glow, grad, W, H, FLOOR };
 })();

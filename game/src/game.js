@@ -1,15 +1,21 @@
-// game.js — the escape itself: rooms, hotspots, inventory, seven linked
-// puzzles, tiered hints, save/load. Rendering lives in art.js + main.js;
-// this file only decides what is true and what Miso says about it.
+// game.js — the escape itself: rooms, hotspots, inventory, nine linked
+// puzzles, tiered hints, hidden brass stars, achievements, save/load.
+// Rendering lives in art.js + main.js; this file only decides what is
+// true and what Miso says about it.
 //
 // The chain (every clue is findable in the rooms, nothing is guesswork):
 //  1. Drawer code 742 — the stopped clock + the keeper's logbook.
 //  2. Bookcase order teal→amber→crimson→violet — the harbour painting.
 //  3. Damp matches dried at the fireplace → light the kitchen lantern.
-//  4. Sardine for the seagull → the iron key to the lamp-room door.
+//  4. Sardine for the seagull → the iron key to the stair door.
 //  5. Cellar valves "sea, sun, rose" → fill the oil can; wick in the crate.
-//  6. Lens notches aligned to the top marker; soot wiped with the rug cloth.
-//  7. Oil + wick + crank wound three turns + a dry match → the lamp relights.
+//  6. Watch-room signal flags wave→moon→star — the harbour signal chart
+//     opens the flag locker and its iron winch handle.
+//  7. Counterweight basket loaded to exactly eight stone, winch pulled →
+//     the iron hatch to the lamp room rises.
+//  8. Lens notches aligned to the top marker; soot wiped with the rug cloth.
+//  9. Oil + wick + crank wound three turns + a dry match → the lamp relights.
+// Plus five brass stars, one glinting in each room, for cats who look.
 (function () {
   'use strict';
   const A = () => window.LS.audio;
@@ -25,7 +31,8 @@
     lantern_lit:  { name: 'Lit lantern',  desc: 'Warm, steady, brave. The dark downstairs has nowhere to hide now.' },
     iron_key:     { name: 'Iron key',     desc: 'Heavy, cold, faintly fishy. It fits the lamp-room stair door.' },
     crank:        { name: 'Crank handle', desc: 'A square-shafted crank from the secret shelf. Something upstairs is missing this.' },
-    wick:         { name: 'New wick',     desc: 'A coiled cotton wick from the cellar crate, crisp and clean.' }
+    wick:         { name: 'New wick',     desc: 'A coiled cotton wick from the cellar crate, crisp and clean.' },
+    winch_handle: { name: 'Winch handle', desc: 'A heavy iron handle from the signal-flag locker. It fits the watch-room winch that raises the lamp hatch.' }
   };
 
   function freshState() {
@@ -36,21 +43,66 @@
       flags: {},
       lens: [3, 6, 2],           // notch positions, 0 = pointing up (solved)
       crankTurns: 0,
-      codeEntry: '', bookSeq: [], valveSeq: [],
+      weights: [],               // counterweight stones currently in the basket
+      codeEntry: '', bookSeq: [], valveSeq: [], flagSeq: [],
       dialog: '', dialogQueue: [],
       hintsUsed: 0, hintTier: {}, moves: 0,
       startedAt: 0, elapsedBefore: 0, finishedMs: 0,
       catX: 640, catTargetX: 640,
-      modal: null,               // code | books | valves | lens | logbook | note | hint | help
+      modal: null,               // code | books | valves | flags | weights | lens | logbook | hint | help
       modalData: null,
-      toast: '', toastUntil: 0
+      toast: '', toastUntil: 0, toastQueue: [],
+      bursts: [],                // sparkle celebrations {x, y, t0, color}
+      fadeT0: 0                  // room-transition fade start (performance.now)
     };
   }
 
   let S = freshState();
 
   function say(text) { S.dialog = text; }
-  function toast(text) { S.toast = text; S.toastUntil = performance.now() + 2600; }
+  // Toasts queue instead of stomping each other: a pickup and the
+  // achievement it earns both get their moment on screen.
+  function toast(text) {
+    const now = performance.now();
+    if (S.toast && now < S.toastUntil) { S.toastQueue.push(text); return; }
+    S.toast = text; S.toastUntil = now + 2600;
+  }
+  function tickToast() {
+    if (S.toastQueue.length && performance.now() >= S.toastUntil) {
+      S.toast = S.toastQueue.shift();
+      S.toastUntil = performance.now() + 2600;
+    }
+  }
+  // A little shower of sparks where a puzzle just gave way. main.js
+  // animates and prunes these; game.js only says where and what colour.
+  function burst(x, y, color) {
+    S.bursts.push({ x: x, y: y, t0: performance.now(), color: color || '#ffd98a' });
+    if (S.bursts.length > 6) S.bursts.shift();
+  }
+
+  // ---- achievements & brass stars -------------------------------------------
+  // Both live in S.flags as plain booleans (ach_* / star_*), so old saves
+  // validate unchanged and a star found last visit stays found.
+  const ACHIEVEMENTS = [
+    { id: 'ach_drawer',  icon: '🕰', title: 'The 7:42 Club' },
+    { id: 'ach_books',   icon: '📚', title: 'Secret Keeper' },
+    { id: 'ach_gull',    icon: '🪶', title: 'Gull Negotiator' },
+    { id: 'ach_valves',  icon: '🎡', title: 'Sea, Sun, Rose' },
+    { id: 'ach_flags',   icon: '🚩', title: 'Flag Reader' },
+    { id: 'ach_hatch',   icon: '⚖',  title: 'Counterweight Cat' },
+    { id: 'ach_lens',    icon: '🔭', title: 'The True Line' },
+    { id: 'ach_stars',   icon: '✦',  title: 'Five Brass Stars' },
+    { id: 'ach_lamp',    icon: '🗼', title: 'Keeper of the Light' }
+  ];
+  const STAR_ROOMS = ['study', 'kitchen', 'cellar', 'watch', 'lamp'];
+  function starsFound() { return STAR_ROOMS.filter(r => S.flags['star_' + r]).length; }
+  function achievementsEarned() { return ACHIEVEMENTS.filter(a => S.flags[a.id]); }
+  function unlock(id) {
+    if (S.flags[id]) return;
+    S.flags[id] = true;
+    const a = ACHIEVEMENTS.find(x => x.id === id);
+    if (a) { toast('Achievement: ' + a.icon + ' ' + a.title); if (A().star) A().star(); }
+  }
   function has(id) { return S.inv.indexOf(id) >= 0; }
   function give(id) {
     if (!has(id)) S.inv.push(id);
@@ -66,7 +118,7 @@
   // Ordered stages; the first unsatisfied one is "what now". Each stage has
   // three hint tiers: a nudge, a pointer, and the plain answer.
   const STAGES = [
-    { done: s => s.flags.drawerOpen, objective: 'The lamp is out and a ship is coming. Start with the keeper’s desk.',
+    { done: s => s.flags.drawerOpen, objective: 'The lamp is out, a ship is coming. Start at the desk.',
       hints: ['The desk drawer has three brass wheels. Somewhere in this room, three numbers are waiting.',
               'The clock stopped at a very particular time, and the logbook explains why it matters.',
               'Read the logbook on the desk, look at the stopped clock (7:42), then enter 7-4-2 on the drawer.'] },
@@ -81,7 +133,7 @@
               'The fireplace embers are still glowing. Take the matches there.',
               'Click the fireplace in the study — the embers dry the matchbox.'] },
     { done: s => s.flags.bookcaseOpen,
-      objective: 'Something is hidden in the bookcase. The painting knows the order.',
+      objective: 'Something hides in the bookcase. The painting knows.',
       hints: ['Four harbour lanterns hang in the painting, in a deliberate order. The bookcase has four special books.',
               'Click the bookcase, then press the coloured books in the painting’s order: left to right.',
               'Bookcase order: teal, amber, crimson, violet — exactly as the lanterns hang in the painting.'] },
@@ -91,37 +143,52 @@
               'Click the crank handle in the compartment.',
               'Click the crank handle in the secret shelf to take it.'] },
     { done: s => has('lantern_lit') || s.flags.lanternLit,
-      objective: 'Fetch the kitchen lantern and light it. The cellar is pitch dark.',
+      objective: 'Fetch and light the kitchen lantern for the cellar.',
       hints: ['A lantern waits on the kitchen table (→ from the study). It needs a dry match.',
               'Take the lantern in the kitchen, then click it again — or use the matches on it — to light it.',
               'Kitchen: click the lantern to take it, click it in your inventory / on the table again to light it with a dry match.'] },
     { done: s => has('iron_key') || s.flags.lampDoorOpen,
-      objective: 'The lamp-room door needs its iron key. A seagull has opinions about it.',
+      objective: 'The stair door needs its iron key. A gull has it.',
       hints: ['The gull on the kitchen sill is holding something shiny. Gulls can be bribed.',
               'There is a sardine in the pantry tin. Trade fish for key.',
               'Take the sardine from the pantry shelf, then click the seagull to trade it for the iron key.'] },
     { done: s => has('oilcan_full') || s.flags.lampOiled,
-      objective: 'Fill the oil can in the cellar. Mind the valves — read the chalk.',
+      objective: 'Fill the oil can in the cellar. Read the chalk.',
       hints: ['Take the empty oil can from the pantry, go down the cellar hatch with your lit lantern.',
               'The chalk says: first the sea, then the sun, then the rose. Those are valve colours.',
               'Cellar: click the barrel, turn valves teal (sea) → amber (sun) → crimson (rose), then click the barrel again with the oil can to fill it.'] },
     { done: s => has('wick') || s.flags.wickIn,
-      objective: 'A lamp needs a wick. The cellar crates are labelled for a reason.',
+      objective: 'A lamp needs a wick. The crates are labelled.',
       hints: ['One crate in the cellar is labelled with exactly what you need.',
               'Open the WICKS crate, then take the coiled wick.',
               'Cellar: click the WICKS crate to open it, click again to take the new wick.'] },
     { done: s => s.flags.lampDoorOpen,
-      objective: 'Unlock the lamp-room stair door in the study.',
+      objective: 'Unlock the stair door and climb to the watch room.',
       hints: ['You have the iron key. The locked door is in the study, under its sign.',
-              'Click the LAMP ROOM door in the study to unlock it, then click again to climb.',
-              'Study: click the lamp-room door (iron key unlocks it), click again to go up.'] },
+              'Click the LAMP ROOM door in the study to unlock it, then click again to climb to the watch room.',
+              'Study: click the lamp-room door (iron key unlocks it), click again to go up to the watch room.'] },
+    { done: s => s.flags.signalOpen || has('winch_handle') || s.flags.hatchOpen,
+      objective: 'The hatch is shut. The flag locker holds the handle.',
+      hints: ['The flag locker wants the harbour signal, in order. The chart on the watch-room wall spells it out in pictures.',
+              'Read the signal chart, then click the locker and press its flags in the chart’s order.',
+              'Signal chart order: wave → moon → star. Click the flag locker and press those three flags.'] },
+    { done: s => has('winch_handle') || s.flags.winchIn || s.flags.hatchOpen,
+      objective: 'Take the iron winch handle from the open flag locker.',
+      hints: ['The locker is open. Something heavy and iron glints among the flags.',
+              'Click the open locker again to take the winch handle.',
+              'Click the flag locker to take the iron winch handle.'] },
+    { done: s => s.flags.hatchOpen,
+      objective: 'Seat the handle, load the basket, raise the hatch.',
+      hints: ['The brass plaque by the hatch names the exact load the counterweight wants — no more, no less.',
+              'Click the winch to seat the handle, then choose iron weights that add up to the plaque’s number.',
+              'Winch: seat the handle, load weights totalling exactly 8 stone (3 + 5), then pull the winch.'] },
     { done: s => s.flags.lensClean,
-      objective: 'The great lens is sooty. Something soft is hidden in the study.',
+      objective: 'The lens is sooty. Something soft hides in the study.',
       hints: ['Soot eats light. Miso hid something soft and polish-smelling under the rug, long ago.',
               'Click the study rug to lift its corner and take the lens cloth, then wipe the lens.',
               'Study rug → take the lens cloth. Lamp room: click the lens to wipe it clean.'] },
     { done: s => s.flags.lensAligned,
-      objective: 'Align the three lens rings — every brass notch to the top marker.',
+      objective: 'Align the lens rings — notches to the top marker.',
       hints: ['Each ring turns when clicked. The notches must all point straight up.',
               'Click the lens to open the rings, then click each ring until its notch is at the top.',
               'Lens puzzle: click a ring to rotate it 45°. Repeat until all three brass notches point up at the marker.'] },
@@ -149,12 +216,13 @@
   }
 
   // ---- navigation ------------------------------------------------------------
-  const ROOM_ORDER = ['study', 'kitchen', 'cellar', 'lamp'];
-  const ROOM_NAMES = { study: 'The Keeper’s Study', kitchen: 'The Kitchen', cellar: 'The Cellar', lamp: 'The Lamp Room' };
+  const ROOM_ORDER = ['study', 'kitchen', 'cellar', 'watch', 'lamp'];
+  const ROOM_NAMES = { study: 'The Keeper’s Study', kitchen: 'The Kitchen', cellar: 'The Cellar', watch: 'The Watch Room', lamp: 'The Lamp Room' };
   function goRoom(room, line) {
     S.room = room; S.moves++; S.modal = null;
+    S.fadeT0 = performance.now();   // main.js fades the new room in
     A().step();
-    if (A().setRain) A().setRain(room === 'lamp' ? 0.085 : room === 'cellar' ? 0.028 : 0.05);
+    if (A().setRain) A().setRain(room === 'lamp' ? 0.085 : room === 'watch' ? 0.07 : room === 'cellar' ? 0.028 : 0.05);
     say(line || ('Miso pads into ' + ROOM_NAMES[room].toLowerCase() + '.'));
     save();
   }
@@ -168,7 +236,7 @@
       add('painting', 108, 66, 244, 168, 'Painting: four harbour lanterns');
       add('bookcase', 384, 108, 292, 372, f.bookcaseOpen && !f.crankTaken ? 'Secret shelf — take the crank' : 'Bookcase');
       add('clock', 716, 76, 104, 196, 'Clock, stopped at 7:42');
-      add('lampdoor', 706, 308, 128, 276, f.lampDoorOpen ? 'Up to the lamp room ↑' : 'Lamp-room door (locked)');
+      add('lampdoor', 706, 308, 128, 276, f.lampDoorOpen ? 'Up to the watch room ↑' : 'Stair door (locked)');
       add('window', 900, 84, 250, 216, 'Window — the ship is coming');
       add('fireplace', 1006, 356, 228, 228, 'Fireplace embers');
       add('logbook', 330, 404, 130, 46, 'Keeper’s logbook');
@@ -178,6 +246,7 @@
       add('rug', 470, 540, 228, 56, f.rugLifted && !f.clothTaken ? 'Take the lens cloth' : 'Rug (something underneath?)');
       add('catbed', 20, 538, 150, 62, 'Miso’s bed');
       add('toKitchen', 1206, 250, 66, 190, 'To the kitchen →');
+      add('star_study', 960, 312, 46, 46, 'Something glints ✦', () => !f.star_study);
     } else if (S.room === 'kitchen') {
       add('toStudy', 8, 250, 66, 190, '← Back to the study');
       add('stove', 96, 300, 260, 284, 'Stove & kettle');
@@ -189,6 +258,7 @@
       add('lantern', 852, 322, 112, 130, f.lanternTaken ? 'Table' : 'Oil lantern (unlit)', () => !f.lanternTaken);
       add('table', 806, 440, 364, 70, 'Kitchen table');
       add('hatch', 496, 528, 272, 68, 'Cellar hatch ↓');
+      add('star_kitchen', 340, 216, 46, 46, 'Something glints ✦', () => !f.star_kitchen);
     } else if (S.room === 'cellar') {
       add('toKitchenUp', 1206, 250, 66, 190, 'Up to the kitchen ↑');
       add('valves', 120, 60, 380, 240, 'Three valves & chalk note');
@@ -196,13 +266,26 @@
       add('wickcrate', 560, 336, 190, 248, f.wickTaken ? 'Crates' : (f.wickCrateOpen ? 'Take the new wick' : 'Crate: WICKS'));
       add('bottles', 800, 196, 340, 116, 'Bottles & rope');
       add('mousehole', 1120, 540, 120, 60, 'Mouse hole');
-    } else if (S.room === 'lamp') {
+      add('star_cellar', 1002, 120, 46, 46, 'Something glints ✦', () => !f.star_cellar);
+    } else if (S.room === 'watch') {
       add('toStudyDown', 8, 250, 66, 190, '← Down to the study');
+      add('porthole', 108, 96, 204, 204, 'Porthole — the ship, signalling');
+      add('coat', 120, 340, 170, 210, 'Keeper’s coat & sou’wester');
+      add('flaglocker', 352, 158, 238, 292, f.signalOpen && !f.winchTaken ? 'Flag locker — take the winch handle' : 'Signal-flag locker');
+      add('signalchart', 628, 104, 232, 178, 'Harbour signal chart');
+      add('fogbell', 662, 318, 150, 168, 'Fog bell');
+      add('winch', 838, 402, 132, 158, f.hatchOpen ? 'Winch (hatch raised)' : (f.winchIn ? 'Winch & counterweights' : 'Winch (handle missing)'));
+      add('weightsFloor', 606, 512, 244, 76, 'Iron counterweights');
+      add('ironhatch', 1006, 140, 190, 360, f.hatchOpen ? 'Up to the lamp room ↑' : 'Iron hatch (counterweighted)');
+      add('star_watch', 598, 470, 46, 46, 'Something glints ✦', () => !f.star_watch);
+    } else if (S.room === 'lamp') {
+      add('toWatchDown', 8, 250, 66, 190, '← Down to the watch room');
       add('lens', 452, 104, 376, 344, f.lampLit ? 'The great lamp, lit!' : 'The great lens');
       add('pedestal', 512, 438, 256, 162, 'Lamp pedestal (oil & wick)');
       add('crankSocket', 848, 452, 120, 140, f.crankCharged ? 'Crank, wound tight' : (f.crankIn ? 'Turn the crank' : 'Empty crank socket'));
       add('telescope', 296, 340, 120, 250, 'Telescope & charts');
       add('ship', 120, 400, 280, 130, 'The mail ship');
+      add('star_lamp', 1124, 430, 46, 46, 'Something glints ✦', () => !f.star_lamp);
     }
     return hs;
   }
@@ -211,6 +294,21 @@
   function act(id) {
     const f = S.flags;
     S.moves++;
+    if (id.indexOf('star_') === 0) {
+      // One brass star glints in each room — pure collector's joy, and
+      // the fifth one earns its own achievement.
+      f[id] = true;
+      const n = starsFound();
+      if (A().star) A().star();
+      burst(S.catTargetX, 300, '#ffe9a8');
+      toast('Brass star found ✦ ' + n + ' of 5');
+      say(n >= 5
+        ? 'The fifth brass star! One in every room, exactly where a curious cat would look. Miso arranges them in a row and sits behind them like a tiny harbour authority.'
+        : 'A little brass star, warm from hiding. The keeper hid one in every room, years ago, “for the cat who looks”. That is ' + n + ' of five.');
+      if (n >= 5) unlock('ach_stars');
+      save();
+      return;
+    }
     switch (id) {
       case 'painting':
         A().click();
@@ -263,16 +361,58 @@
         else say('Embers glow in the grate — the last warmth in the house. Good for drying things, and for thinking.');
         break;
       case 'lampdoor':
-        if (f.lampDoorOpen) goRoom('lamp', 'Up the winding stair, past the keeper’s coat and the smell of oil — into the glass crown of the lighthouse.');
+        if (f.lampDoorOpen) goRoom('watch', 'Up the winding stair, past the keeper’s coat and the smell of oil — into the watch room, halfway to the light. Above her, an iron hatch. Beside it, a winch with no handle.');
         else if (has('iron_key')) {
-          f.lampDoorOpen = true; remove('iron_key'); A().unlockSound();
-          say('The iron key turns with a deep, satisfying clunk. The lamp-room door swings open on the stair. Click again to climb.');
+          f.lampDoorOpen = true; remove('iron_key'); A().unlockSound(); burst(770, 430);
+          say('The iron key turns with a deep, satisfying clunk. The stair door swings open. Click again to climb to the watch room.');
         } else { A().error(); say('Locked fast. The keyhole is big, iron, and smug. Somewhere in this house is a key — Miso can almost smell fish on it.'); }
         break;
       case 'toKitchen': goRoom('kitchen', 'Into the kitchen: kettle steam, pantry jars, and a seagull with something shiny in its beak.'); break;
       case 'toStudy': goRoom('study', 'Back to the study, where the clock still says 7:42 and the drawer keeps its counsel.'); break;
       case 'toKitchenUp': goRoom('kitchen', 'Up the cellar steps, lantern swinging, into the kettle-warm kitchen.'); break;
       case 'toStudyDown': goRoom('study', 'Down the winding stair to the study. The embers are still glowing for her.'); break;
+      case 'toWatchDown': goRoom('watch', 'Down through the iron hatch to the watch room, where the signal flags hang in their locker and the fog bell keeps its counsel.'); break;
+      case 'porthole':
+        A().thunder();
+        say('Through the porthole: white water, the reef, and the mail ship feeling her way in — her signal flags snapping in the gale. Wave, moon, star, over and over: “harbour, we are coming home.” Miso answers with her tail. The flags in the locker know that language too.');
+        break;
+      case 'coat':
+        A().purr();
+        say('The keeper’s oilskin coat and sou’wester, still smelling of tar, tea and weather. The pockets hold a pencil, a cork, and absolute confidence in his cat. Miso rubs her cheek on the sleeve. For luck.');
+        break;
+      case 'signalchart':
+        A().page();
+        say('The harbour signal chart, painted in the keeper’s careful hand: three flags in a row — a teal WAVE, an amber MOON, a violet STAR — captioned “the home signal: raise them in this order and the locker knows you”. Below, smaller: “Anchor means stay away. We never signal that.”');
+        break;
+      case 'flaglocker':
+        if (f.signalOpen && !f.winchTaken) {
+          f.winchTaken = true; give('winch_handle'); A().unlockSound(); burst(470, 300);
+          say('Among the folded signal flags lies the iron winch handle, heavy as a promise. Miso takes it in both paws. The winch by the hatch is about to have a much better night.');
+        } else if (f.signalOpen) {
+          say('Folded flags in teal, amber, violet and crimson, each smelling of salt and ceremony. The locker has given up its secret.');
+        } else { A().click(); S.flagSeq = []; S.modal = 'flags'; }
+        break;
+      case 'fogbell':
+        A().bell();
+        say('Miso leans on the fog-bell rope — BONNNNG. The note rolls out over the water, and somewhere in the storm the mail ship answers, faint and grateful. The bell cannot show her the reef, though. Only the lamp can do that.');
+        break;
+      case 'weightsFloor':
+        A().click();
+        say('Four iron counterweights on the floorboards, stencilled 2, 3, 4 and 5 stone. The brass plaque by the hatch is specific about the load: “Counterweight: eight stone, no more, no less — the hatch is proud and will not be argued with.”');
+        break;
+      case 'winch':
+        if (f.hatchOpen) { A().purr(); say('The winch holds the hatch raised, creaking softly. Through the opening: glass, storm, and the great dark lens waiting for her.'); }
+        else if (!f.winchIn) {
+          if (has('winch_handle')) {
+            f.winchIn = true; remove('winch_handle'); A().lock(); burst(904, 470);
+            say('The iron handle seats into the winch with a clunk like a full stop. Now the basket: load it to exactly eight stone, then pull. Click the winch again to choose the weights.');
+          } else { A().error(); say('The winch’s socket is empty — its handle is missing. Heavy iron things in this tower hide behind flags, Miso suspects. The signal locker, perhaps.'); }
+        } else { A().click(); S.modal = 'weights'; }
+        break;
+      case 'ironhatch':
+        if (f.hatchOpen) goRoom('lamp', 'Up through the hatch, counterweight sighing below her — into the glass crown of the lighthouse, where the great lens waits in the dark.');
+        else { A().error(); say('The iron hatch will not budge a whisker. Its chain runs to the counterweight basket and the winch beside it. Eight stone, the plaque says, and a handle to wind with.'); }
+        break;
       case 'stove':
         A().click();
         say('The kettle mutters on the stove. The keeper always said tea first, then heroics — but he also locked the lamp-room door, so his judgement is under review.');
@@ -292,6 +432,7 @@
       case 'gull':
         if (has('fish')) {
           remove('fish'); f.gullGone = true; f.ironKeyTaken = true; give('iron_key'); A().gull();
+          burst(1028, 300, '#bfe3ff'); unlock('ach_gull');
           say('Trade! The gull drops the iron key, snatches the sardine, and launches into the storm like it pays rent out there. Iron key acquired — faintly fishy, entirely wonderful.');
         } else {
           A().gull();
@@ -409,6 +550,8 @@
   function lightLamp() {
     S.flags.lampLit = true;
     S.finishedMs = elapsedMs();
+    unlock('ach_lamp');
+    burst(640, 296, '#ffe9a8'); burst(430, 210, '#ffd98a'); burst(850, 210, '#fff3c4');
     A().match(); setTimeout(() => A().fanfare(), 420);
     if (A().setRain) A().setRain(0.03);
     say('The match flares. The wick catches. The great lens gathers the flame and throws it across the storm in a turning beam of gold — and out on the water, the mail ship answers with her bell and turns for home. Miso sits very straight. Keeper-cat. Lamp lit.');
@@ -422,6 +565,7 @@
     if (S.codeEntry.length === 3) {
       if (S.codeEntry === '742') {
         S.flags.drawerOpen = true; S.modal = null; A().unlockSound(); A().drawer();
+        burst(245, 500); unlock('ach_drawer');
         say('7… 4… 2. The brass wheels sigh and the drawer slides open. Inside: a red matchbox, and a note in the keeper’s hand.');
       } else {
         A().error();
@@ -446,6 +590,7 @@
     }
     if (n === 4) {
       S.flags.bookcaseOpen = true; S.modal = null; A().unlockSound();
+      burst(584, 410); unlock('ach_books');
       say('Teal, amber, crimson, violet — the fourth book sinks, something clicks deep in the shelves, and a secret compartment sighs open at the bottom. Something metal glints inside.');
     } else say('Click. The ' + col + ' book sinks a little and stays. ' + n + ' of four…');
     save();
@@ -462,8 +607,51 @@
     }
     if (n === 3) {
       S.flags.valvesSolved = true; S.modal = null; A().unlockSound();
+      burst(300, 220, '#9fe8d8'); unlock('ach_valves');
       say('Sea… sun… rose. Deep in the wall, water — oil — begins to move. The barrel tap drips, then runs clear and golden. Now fill the can.');
     } else say('The ' + name + ' valve turns with a squeak of approval. ' + n + ' of three…');
+    save();
+  }
+  const FLAG_ORDER = ['wave', 'moon', 'star'];
+  function flagPress(name) {
+    if (A().flag) A().flag(); else A().click();
+    S.flagSeq.push(name);
+    const n = S.flagSeq.length;
+    if (FLAG_ORDER[n - 1] !== name) {
+      A().error(); S.flagSeq = [];
+      say('The locker latch clicks and resets, unimpressed. The chart on the wall remembers the order — and so does the ship beyond the porthole, still signalling home.');
+      return;
+    }
+    if (n === 3) {
+      S.flags.signalOpen = true; S.modal = null; A().unlockSound();
+      burst(470, 300, '#ffd98a'); unlock('ach_flags');
+      say('Wave… moon… star. Deep in the locker, tumblers roll like distant thunder and the door swings wide on folded flags — and something heavy and iron glinting among them. Take it.');
+    } else say('The ' + name + ' flag snaps taut and the latch stirs. ' + n + ' of three…');
+    save();
+  }
+  const WEIGHT_STONES = [2, 3, 4, 5];
+  function weightsTotal() { return S.weights.reduce((a, b) => a + b, 0); }
+  function toggleWeight(stone) {
+    A().lock();
+    const i = S.weights.indexOf(stone);
+    if (i >= 0) S.weights.splice(i, 1); else S.weights.push(stone);
+    say('Basket load: ' + (S.weights.length ? S.weights.slice().sort((a, b) => a - b).join(' + ') + ' = ' : '') +
+        weightsTotal() + ' stone. The plaque asks for exactly eight.');
+    save();
+  }
+  function pullWinch() {
+    if (!S.flags.winchIn) { A().error(); say('The winch has no handle to pull. The signal-flag locker is keeping it.'); return; }
+    if (weightsTotal() !== 8) {
+      A().error();
+      say(weightsTotal() < 8
+        ? 'Miso hauls on the winch — the basket is too light and the hatch barely shivers. ' + weightsTotal() + ' stone will not do; the plaque says eight, exactly.'
+        : 'Miso hauls — and the basket slams down, pinning the hatch harder. ' + weightsTotal() + ' stone is too much. Eight, exactly: the hatch is proud and will not be argued with.');
+      return;
+    }
+    S.flags.hatchOpen = true; S.modal = null;
+    if (A().hatch) A().hatch(); else A().unlockSound();
+    burst(1100, 300, '#ffe9a8'); unlock('ach_hatch');
+    say('Three and five — eight stone exactly. The basket sinks smooth as a held breath, the chain sings, and the iron hatch rises into the lamp room’s glow-less dark. Up, keeper-cat. Click the hatch to climb.');
     save();
   }
   function lensRing(i) {
@@ -471,6 +659,7 @@
     A().click();
     if (S.lens.every(v => v === 0)) {
       S.flags.lensAligned = true; A().unlockSound();
+      burst(640, 296, '#cfe8ff'); unlock('ach_lens');
       say('Click… click… click. All three brass notches point straight up the true line. The lens is aligned — when it lights, the beam will fly exactly where the ships need it.');
       setTimeout(() => { if (S.modal === 'lens') S.modal = null; }, 900);
     }
@@ -514,7 +703,7 @@
     return S.elapsedBefore + (S.startedAt ? Date.now() - S.startedAt : 0);
   }
   function rating() {
-    const mins = elapsedMs() / 60000, score = mins + S.hintsUsed * 1.5;
+    const mins = elapsedMs() / 60000, score = mins + S.hintsUsed * 1.5 - starsFound() * 0.4;
     if (score <= 6) return { grade: 'S', title: 'Keeper of the Light' };
     if (score <= 11) return { grade: 'A', title: 'First Mate Miso' };
     if (score <= 18) return { grade: 'B', title: 'Lantern Apprentice' };
@@ -526,7 +715,8 @@
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         room: S.room, inv: S.inv, flags: S.flags, lens: S.lens,
-        crankTurns: S.crankTurns, hintsUsed: S.hintsUsed, hintTier: S.hintTier,
+        crankTurns: S.crankTurns, weights: S.weights.slice(),
+        hintsUsed: S.hintsUsed, hintTier: S.hintTier,
         moves: S.moves, elapsedBefore: elapsedMs(), dialog: S.dialog
       }));
     } catch (e) { /* private mode: play on without saving */ }
@@ -553,6 +743,11 @@
       Array.isArray(d.lens) && d.lens.length === 3 &&
       d.lens.every(v => Number.isInteger(v) && v >= 0 && v <= 7) &&
       Number.isInteger(d.crankTurns) && d.crankTurns >= 0 && d.crankTurns <= 3 &&
+      // weights arrived with the watch room; older saves simply lack it.
+      (d.weights === undefined ||
+        (Array.isArray(d.weights) &&
+         d.weights.every(v => WEIGHT_STONES.indexOf(v) >= 0) &&
+         d.weights.filter((v, i) => d.weights.indexOf(v) === i).length === d.weights.length)) &&
       isNonNegInt(d.hintsUsed) && isNonNegInt(d.moves) &&
       typeof d.elapsedBefore === 'number' && isFinite(d.elapsedBefore) && d.elapsedBefore >= 0 &&
       isPlainObject(d.hintTier) &&
@@ -574,6 +769,21 @@
     S.flags = Object.assign({}, d.flags);
     S.lens = d.lens.slice();
     S.crankTurns = d.crankTurns; S.hintsUsed = d.hintsUsed;
+    S.weights = Array.isArray(d.weights) ? d.weights.slice() : [];
+    // Saves from before the watch room existed may already be standing
+    // in the lamp room: grandfather the hatch open rather than strand
+    // Miso above a door she never climbed through. Saves still downstairs
+    // simply meet the watch room on their way up, as intended.
+    if (S.room === 'lamp' && !S.flags.hatchOpen) {
+      S.flags.hatchOpen = true; S.flags.signalOpen = true;
+      S.flags.winchIn = true; S.flags.winchTaken = true;
+      // The grandfathered locker and hatch also grant their achievements,
+      // or this run could never earn more than 7 of 9. Set silently —
+      // no toast fanfare for puzzles solved in another life.
+      S.flags.ach_flags = true; S.flags.ach_hatch = true;
+      if (!S.weights.length) S.weights = [3, 5];
+    }
+    S.fadeT0 = performance.now();
     S.hintTier = Object.assign({}, d.hintTier); S.moves = d.moves;
     S.elapsedBefore = d.elapsedBefore; S.startedAt = Date.now();
     S.dialog = d.dialog || 'Miso picks up where she left off. The storm, rudely, waited.';
@@ -583,6 +793,7 @@
   function newGame() {
     S = freshState();
     S.screen = 'play'; S.startedAt = Date.now();
+    S.fadeT0 = performance.now();
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
     say('Midnight. The storm took the lamp at 7:42, the keeper is ashore, and the mail ship is feeling for the harbour through the dark. One cat remains on duty. That would be Miso. Click the glowing places — start with the desk, the logbook, the clock.');
     save();
@@ -592,8 +803,11 @@
   window.LS.game = {
     get S() { return S; },
     ITEMS, ROOM_NAMES, hotspots, act, useItem, useSelectedOn,
-    codeDigit, codeBackspace, bookPress, valvePress, lensRing,
+    codeDigit, codeBackspace, bookPress, valvePress, flagPress,
+    toggleWeight, pullWinch, weightsTotal, lensRing,
     objective, nextHint, elapsedMs, rating, newGame, load, hasSave, save, say,
-    BOOK_ORDER, VALVE_ORDER
+    tickToast, starsFound, achievementsEarned, ACHIEVEMENTS,
+    BOOK_ORDER, VALVE_ORDER, FLAG_ORDER, WEIGHT_STONES,
+    get stageIndex() { return stage(); }, get stageCount() { return STAGES.length; }
   };
 })();

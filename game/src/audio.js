@@ -83,6 +83,16 @@
     match() { noise(0.16, 0.16, 3800, 'highpass'); tone(1560, 0.3, 'sine', 0.05, 1040, 0.1); },
     crank() { for (let i = 0; i < 4; i++) { noise(0.06, 0.12, 1600, 'bandpass', i * 0.13); tone(520 + i * 60, 0.09, 'triangle', 0.08, null, i * 0.13); } },
     gull() { tone(1240, 0.18, 'sawtooth', 0.05, 840); tone(1180, 0.22, 'sawtooth', 0.045, 760, 0.2); },
+    flag() { noise(0.18, 0.09, 2200, 'bandpass'); tone(523, 0.14, 'triangle', 0.08, 659, 0.03); },
+    hatch() {
+      // chain rattle, counterweight sigh, iron hatch swinging up
+      for (let i = 0; i < 6; i++) noise(0.05, 0.10, 2800, 'highpass', i * 0.11);
+      tone(140, 0.9, 'sine', 0.10, 82, 0.1);
+      noise(0.7, 0.07, 500, 'lowpass', 0.15);
+      tone(784, 0.5, 'triangle', 0.12, null, 0.72);
+      tone(1046, 0.6, 'triangle', 0.12, null, 0.86);
+    },
+    star() { [1318, 1568, 2093].forEach((f, i) => tone(f, 0.34, 'sine', 0.09, null, i * 0.07)); },
     thunder() { noise(2.4, 0.20, 130); noise(1.6, 0.10, 260, 'lowpass', 0.25); },
     bell() { tone(784, 1.4, 'sine', 0.14); tone(1175, 1.1, 'sine', 0.07, null, 0.02); tone(1568, 0.7, 'sine', 0.04, null, 0.03); },
     success() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.5, 'triangle', 0.14, null, i * 0.13)); },

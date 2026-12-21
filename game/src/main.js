@@ -99,6 +99,13 @@
       c.strokeStyle = '#c8ccd6'; c.lineWidth = 8; c.lineCap = 'round';
       c.beginPath(); c.moveTo(-24, 18); c.lineTo(-24, -14); c.lineTo(14, -14); c.lineTo(14, 8); c.stroke();
       c.fillStyle = '#8a4a2a'; rr(5, 6, 18, 26, 7); c.fill();
+    } else if (id === 'winch_handle') {
+      c.strokeStyle = '#c8ccd6'; c.lineWidth = 8; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-26, 20); c.lineTo(-26, -16); c.lineTo(12, -16); c.lineTo(12, 6); c.stroke();
+      c.fillStyle = '#39424e'; c.beginPath(); c.arc(-26, 20, 10, 0, 7); c.fill();
+      c.fillStyle = '#8a4a2a'; rr(3, 4, 18, 28, 7); c.fill();
+      c.strokeStyle = '#c9a45c'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(3, 12); c.lineTo(21, 12); c.stroke();
     } else if (id === 'wick') {
       c.strokeStyle = '#f3e8cf'; c.lineWidth = 8; c.lineCap = 'round';
       c.beginPath(); c.arc(0, 2, 21, 0.4, 5.8); c.stroke();
@@ -124,8 +131,17 @@
     text('Miso’s Midnight', 640, 172, '700 76px Georgia, serif', '#fdf3d8', 'center');
     text('Lighthouse', 640, 248, '700 76px Georgia, serif', '#f2c14e', 'center');
     c.restore();
-    wrap('The lamp died at 7:42. The keeper is ashore, the mail ship is feeling for the harbour through the storm — and the only soul on duty is a cat in a red scarf. Seven puzzles, four rooms, one matchbox.',
+    // twinkling stars over the title, and the five brass ones to find
+    for (let i = 0; i < 46; i++) {
+      const sx = (i * 173) % W, sy = 30 + (i * 97) % 300;
+      c.globalAlpha = 0.25 + 0.55 * Math.abs(Math.sin(t * 1.4 + i * 1.9));
+      c.fillStyle = '#dfe9fb';
+      c.beginPath(); c.arc(sx, sy, 1.6, 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+    wrap('The lamp died at 7:42. The keeper is ashore, the mail ship is feeling for the harbour through the storm — and the only soul on duty is a cat in a red scarf. Nine puzzles, five rooms, one matchbox — and five brass stars hidden for the cat who looks.',
       640, 292, 760, 25, 'italic 18.5px Georgia, serif', '#e6ecfa', 'center');
+    for (let i = 0; i < 5; i++) ART.brassStar(c, 560 + i * 40, 384, t + i * 0.7);
     const hasSave = G.hasSave();
     const behindModal = !!S.modal;
     if (hasSave) {
@@ -146,26 +162,54 @@
     ART.drawScene(c, S, t);
     S.room = keepRoom;
     c.fillStyle = 'rgba(8,10,22,0.34)'; c.fillRect(0, 0, W, H);
+    // celebratory sparkle rain over the lit lamp
+    for (let i = 0; i < 70; i++) {
+      const px = (i * 211 + Math.sin(t * 0.8 + i) * 18 + W) % W;
+      const py = (i * 131 + t * (26 + (i % 5) * 9)) % 600;
+      c.globalAlpha = 0.35 + 0.5 * Math.abs(Math.sin(t * 2.2 + i * 1.7));
+      c.fillStyle = i % 3 ? '#ffd98a' : '#fff3c4';
+      c.beginPath(); c.arc(px, py, 2 + (i % 3), 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
     ART.drawCat(c, 300, 592, t, 'awake');
-    panel(430, 108, 560, 430);
-    text('✦  THE LAMP IS LIT  ✦', 710, 168, '600 16px Georgia, serif', '#c9d4ee', 'center');
+    panel(410, 78, 600, 492);
+    text('✦  THE LAMP IS LIT  ✦', 710, 134, '600 16px Georgia, serif', '#c9d4ee', 'center');
     const r = G.rating();
-    text('Grade ' + r.grade, 710, 244, '700 72px Georgia, serif', '#f2c14e', 'center');
-    text(r.title, 710, 286, 'italic 24px Georgia, serif', '#fdf3d8', 'center');
+    text('Grade ' + r.grade, 710, 206, '700 68px Georgia, serif', '#f2c14e', 'center');
+    text(r.title, 710, 244, 'italic 24px Georgia, serif', '#fdf3d8', 'center');
     wrap('The beam turns over the storm, the mail ship answers with her bell and slides safe into the harbour channel. Somewhere below, a bed is still warm. Miso has earned every minute of it.',
-      710, 326, 470, 24, '16.5px Georgia, serif', '#e6ecfa', 'center');
+      710, 280, 490, 23, '16px Georgia, serif', '#e6ecfa', 'center');
     const stats = [
       ['Time', fmtTime(G.elapsedMs())],
       ['Hints used', String(S.hintsUsed)],
-      ['Moves', String(S.moves)]
+      ['Moves', String(S.moves)],
+      ['Brass stars', G.starsFound() + ' / 5']
     ];
     stats.forEach((s, i) => {
-      const x = 540 + i * 170;
-      text(s[1], x, 442, '700 30px Georgia, serif', '#fdf3d8', 'center');
-      text(s[0], x, 466, '13.5px Georgia, serif', '#9fb0d8', 'center');
+      const x = 505 + i * 137;
+      text(s[1], x, 386, '700 28px Georgia, serif', '#fdf3d8', 'center');
+      text(s[0], x, 408, '13px Georgia, serif', '#9fb0d8', 'center');
     });
-    button(545, 486, 190, 44, '↻  Play again', () => { G.newGame(); }, { primary: true, fontSize: 16 });
-    button(755, 486, 170, 44, 'Title', () => { S.screen = 'title'; }, { fontSize: 16 });
+    // achievement wall: earned in gold, the rest as silhouettes to chase
+    const earned = G.achievementsEarned();
+    text('Achievements  ' + earned.length + ' / ' + G.ACHIEVEMENTS.length, 710, 444,
+      '600 14.5px Georgia, serif', '#c9d4ee', 'center');
+    G.ACHIEVEMENTS.forEach((a, i) => {
+      const x = 482 + i * 57, got = !!S.flags[a.id];
+      c.save();
+      if (!got) c.globalAlpha = 0.28;
+      c.fillStyle = got ? 'rgba(242,193,78,0.2)' : 'rgba(255,240,210,0.06)';
+      rr(x - 24, 456, 48, 40, 10); c.fill();
+      c.strokeStyle = got ? 'rgba(242,193,78,0.75)' : 'rgba(201,212,238,0.4)';
+      c.lineWidth = 1.6; rr(x - 24, 456, 48, 40, 10); c.stroke();
+      text(a.icon, x, 485, '21px Georgia, serif', '#fdf3d8', 'center');
+      c.restore();
+      if (mouse.x >= x - 24 && mouse.x <= x + 24 && mouse.y >= 456 && mouse.y <= 496) {
+        text((got ? '✓ ' : '· ') + a.title, 710, 516, 'italic 14.5px Georgia, serif', '#f2c14e', 'center');
+      }
+    });
+    button(545, 522, 190, 42, '↻  Play again', () => { G.newGame(); }, { primary: true, fontSize: 16 });
+    button(755, 522, 170, 42, 'Title', () => { S.screen = 'title'; }, { fontSize: 16 });
   }
 
   function drawHelp() {
@@ -174,13 +218,14 @@
     const lines = [
       '•  Click (or tap) glowing hotspots to look, take, open and use. Miso pads over to whatever you click.',
       '•  Items collect in the tray below. Click an item to select & read about it; click it again to use it on the spot, or click a hotspot to use it there. Most things also work with a plain click when you carry the right item.',
-      '•  Every puzzle’s clue lives in the rooms: read the logbook, study the painting, mind the chalk. Nothing needs guessing.',
+      '•  Every puzzle’s clue lives in the rooms: read the logbook, study the painting, mind the chalk, read the signal chart. Nothing needs guessing.',
+      '•  Five little brass stars glint, one in each room, for the cat who looks — and nine achievements mark the night’s best moments. Both are shown on the victory screen; stars even sweeten your grade.',
       '•  Stuck? Press H (or the Hint button) — hints come in three tiers, from a nudge to the plain answer. The objective line under the top bar always says what “now” is.',
       '•  Keys: 1–9 select item · H hint · ←/→ move between rooms · Esc close · M mute.',
       '•  Progress auto-saves in your browser. Relight the lamp before the ship finds the rocks — the clock is only for your grade, Miso never truly runs out of night.'
     ];
-    let y = 222;
-    lines.forEach(l => { y = wrap(l, 386, y, 508, 22, '16px Georgia, serif', '#e6ecfa') + 30; });
+    let y = 214;
+    lines.forEach(l => { y = wrap(l, 386, y, 508, 20, '15px Georgia, serif', '#e6ecfa') + 24; });
     button(565, 522, 150, 42, 'Close', () => { G.S.modal = null; }, { primary: true });
   }
 
@@ -195,12 +240,13 @@
       ['Oct 9 —', 'Painted the four harbour lanterns over the desk. The bookcase keeps its secret in those colours — the canvas remembers the order.'],
       ['Nov 1 —', 'Gull knows where the spare iron key is. Gull is winning.'],
       ['Nov 14 —', 'Re-chalked the cellar wall by the valves — the order is written there, where it is needed. Oil can is among the stores.'],
+      ['Nov 21 —', 'Watch room: the flag locker’s latch knows the home signal off the chart. Winch handle lives inside it; the hatch wants its counterweight exact — the plaque by the hatch says how much.'],
       ['Tonight —', 'Lamp died as I lit it; the clock stopped with it. Must go ashore. If it stays dark: the drawer wheels turn to that stopped minute — read it off the clock face. Matches inside. Dry them, light the lantern, mind the gull. Miso — the light is yours.']
     ];
-    let y = 182;
+    let y = 176;
     entries.forEach(e => {
-      text(e[0], 386, y, '700 16.5px Georgia, serif', '#f2c14e');
-      y = wrap(e[1], 386, y + 22, 508, 20, '16px Georgia, serif', '#e6ecfa') + 26;
+      text(e[0], 386, y, '700 15.5px Georgia, serif', '#f2c14e');
+      y = wrap(e[1], 386, y + 20, 508, 19, '15px Georgia, serif', '#e6ecfa') + 20;
     });
     button(565, 548, 150, 42, 'Close', () => { G.S.modal = null; AU.page(); }, { primary: true });
   }
@@ -278,6 +324,94 @@
     text(S.valveSeq.length ? 'Turned: ' + S.valveSeq.join(' → ') : 'Sea-green, sun-amber, rose-red. In that order.',
       640, 500, 'italic 16px Georgia, serif', '#c9d4ee', 'center');
   }
+  function drawFlags(t) {
+    const S = G.S;
+    modalShell('The Signal Flags', 'The locker latch knows the home signal. The chart on the wall spells it in pictures — raise the flags in that order.');
+    const defs = [
+      ['wave', '#2e8b8b'], ['moon', '#e8a33d'], ['star', '#7d5ba6'], ['anchor', '#c0392b']
+    ];
+    defs.forEach((fd, i) => {
+      const x = 446 + i * 104, y = 248, pressed = S.flagSeq.indexOf(fd[0]) >= 0;
+      const hov = mouse.x >= x && mouse.x <= x + 88 && mouse.y >= y && mouse.y <= y + 150;
+      const wave = Math.sin(t * 3 + i * 1.6) * 3;
+      c.save();
+      c.strokeStyle = '#8a6c34'; c.lineWidth = 5; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x + 8, y - 18); c.lineTo(x + 8, y + 150); c.stroke();
+      c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = hov ? 22 : 10; c.shadowOffsetY = 6;
+      c.fillStyle = fd[1];
+      c.beginPath();
+      c.moveTo(x + 10, y + wave);
+      c.quadraticCurveTo(x + 48, y - 8 + wave, x + 86, y + 6 - wave);
+      c.lineTo(x + 86, y + 76 - wave);
+      c.quadraticCurveTo(x + 48, y + 88 + wave, x + 10, y + 80 + wave);
+      c.closePath(); c.fill();
+      c.restore();
+      c.strokeStyle = '#fdf3d8'; c.fillStyle = '#fdf3d8'; c.lineWidth = 4; c.lineCap = 'round';
+      const cx = x + 48, cy = y + 42;
+      if (fd[0] === 'wave') {
+        c.beginPath();
+        for (let px = -24; px <= 24; px += 4) {
+          const py = cy + Math.sin(px * 0.2) * 9;
+          if (px === -24) c.moveTo(cx + px, py); else c.lineTo(cx + px, py);
+        }
+        c.stroke();
+      } else if (fd[0] === 'moon') {
+        c.beginPath(); c.arc(cx, cy, 19, Math.PI * 0.35, Math.PI * 1.65); c.stroke();
+        c.beginPath(); c.arc(cx + 10, cy, 15, Math.PI * 1.5, Math.PI * 0.5, true); c.stroke();
+      } else if (fd[0] === 'star') {
+        c.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const a = k * Math.PI / 5 - Math.PI / 2, rad = k % 2 ? 9 : 21;
+          c.lineTo(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
+        }
+        c.closePath(); c.fill();
+      } else {
+        c.beginPath(); c.arc(cx, cy - 17, 8, 0, 7); c.stroke();
+        c.beginPath(); c.moveTo(cx, cy - 9); c.lineTo(cx, cy + 20); c.stroke();
+        c.beginPath(); c.arc(cx, cy + 3, 20, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+      }
+      text(fd[0], x + 48, y + 128, 'italic 18px Georgia, serif', pressed ? '#f2c14e' : '#e6ecfa', 'center');
+      if (pressed) text('✓ ' + (S.flagSeq.indexOf(fd[0]) + 1), x + 48, y + 154, '700 18px Georgia, serif', '#f2c14e', 'center');
+      buttons.push({ x: x, y: y - 10, w: 92, h: 150, fn: () => G.flagPress(fd[0]) });
+    });
+    text(S.flagSeq.length ? 'Raised: ' + S.flagSeq.join(' → ') : 'The chart remembers the order.',
+      640, 482, 'italic 16px Georgia, serif', '#c9d4ee', 'center');
+  }
+  function drawWeights() {
+    const S = G.S;
+    modalShell('The Counterweights', '“Eight stone, no more, no less.” Click weights to load or unload the basket, then pull the winch.');
+    G.WEIGHT_STONES.forEach((wgt, i) => {
+      const x = 452 + i * 104, y = 252, inBasket = S.weights.indexOf(wgt) >= 0;
+      const hov = mouse.x >= x && mouse.x <= x + 88 && mouse.y >= y && mouse.y <= y + 120;
+      c.save();
+      if (inBasket) { // lifted into the basket: drawn raised, in gold
+        c.translate(0, -26);
+        ART.glow(c, x + 44, y + 52, 84, 'rgba(255,214,130,0.9)', 0.5);
+      }
+      c.shadowColor = 'rgba(0,0,0,0.5)'; c.shadowBlur = hov ? 22 : 10; c.shadowOffsetY = 6;
+      const g = c.createLinearGradient(x, y, x, y + 96);
+      g.addColorStop(0, inBasket ? '#6a7686' : '#4a5462'); g.addColorStop(1, '#262c36');
+      c.fillStyle = g; rr(x, y + 18, 88, 84, 13); c.fill();
+      c.restore();
+      c.save();
+      if (inBasket) c.translate(0, -26);
+      c.strokeStyle = inBasket ? '#f2c14e' : '#14181f'; c.lineWidth = inBasket ? 3.4 : 3;
+      rr(x, y + 18, 88, 84, 13); c.stroke();
+      c.strokeStyle = '#39424e'; c.lineWidth = 8;
+      c.beginPath(); c.arc(x + 44, y + 18, 19, Math.PI, 0); c.stroke();
+      text(String(wgt), x + 44, y + 76, '700 42px Georgia, serif', inBasket ? '#ffe9a8' : '#e6d3a3', 'center');
+      text('stone', x + 44, y + 96, 'italic 13px Georgia, serif', '#9fb0d8', 'center');
+      c.restore();
+      text(inBasket ? 'in the basket ✓' : 'on the floor', x + 44, y + 132,
+        'italic 14.5px Georgia, serif', inBasket ? '#f2c14e' : '#9fb0d8', 'center');
+      buttons.push({ x: x, y: y, w: 88, h: 118, fn: () => G.toggleWeight(wgt) });
+    });
+    const total = G.weightsTotal();
+    text('Basket: ' + (S.weights.length ? S.weights.slice().sort((a, b) => a - b).join(' + ') + ' = ' : '') + total + ' of 8 stone',
+      640, 430, '700 21px Georgia, serif', total === 8 ? '#f2c14e' : '#e6ecfa', 'center');
+    button(520, 452, 240, 48, total === 8 ? '⚙  Pull the winch!' : '⚙  Pull the winch',
+      () => G.pullWinch(), { primary: total === 8, fontSize: 17 });
+  }
   function drawLens(t) {
     const S = G.S;
     modalShell('The Lens Rings', 'Click a ring to turn it. Every brass notch must point straight up, to the marker.');
@@ -323,6 +457,28 @@
     button(d.tier < 3 ? 650 : 565, 420, 150, 44, 'Back to it', () => { S.modal = null; }, { primary: true, fontSize: 15 });
   }
 
+  // Sparkle bursts where a puzzle just gave way (game.js queues them).
+  function drawBursts() {
+    const S = G.S, now = performance.now();
+    S.bursts = S.bursts.filter(b => now - b.t0 < 1100);
+    S.bursts.forEach(b => {
+      const p = (now - b.t0) / 1100;
+      c.save();
+      for (let i = 0; i < 26; i++) {
+        const a = i * 2.39996, dist = 18 + p * (86 + (i % 5) * 17);
+        const px = b.x + Math.cos(a) * dist;
+        const py = b.y + Math.sin(a) * dist * 0.78 - p * 34;
+        c.globalAlpha = (1 - p) * 0.95;
+        c.fillStyle = i % 4 ? b.color : '#fff6d8';
+        c.beginPath(); c.arc(px, py, 2.6 - p * 1.3, 0, 7); c.fill();
+      }
+      c.globalAlpha = (1 - p) * 0.5;
+      c.strokeStyle = b.color; c.lineWidth = 2.4;
+      c.beginPath(); c.arc(b.x, b.y, 14 + p * 92, 0, 7); c.stroke();
+      c.restore();
+    });
+  }
+
   // ---- play screen -------------------------------------------------------------
   function drawPlay(t) {
     const S = G.S;
@@ -338,6 +494,32 @@
     // hotspot hover
     const hs = G.hotspots();
     hoverId = null;
+    // a soft glint breathes at the corner of everything Miso can use,
+    // so the room itself teaches where to click
+    if (!S.modal) {
+      hs.forEach((h, i) => {
+        const a = 0.34 + 0.3 * Math.sin(t * 2.6 + i * 1.35);
+        c.save();
+        c.globalAlpha = Math.max(0.08, a);
+        c.fillStyle = '#ffe9a8';
+        const gx = h.x + 14, gy = h.y + 14;
+        c.beginPath();
+        c.moveTo(gx, gy - 7); c.lineTo(gx + 2.4, gy - 2.4); c.lineTo(gx + 7, gy);
+        c.lineTo(gx + 2.4, gy + 2.4); c.lineTo(gx, gy + 7); c.lineTo(gx - 2.4, gy + 2.4);
+        c.lineTo(gx - 7, gy); c.lineTo(gx - 2.4, gy - 2.4);
+        c.closePath(); c.fill();
+        c.restore();
+      });
+    }
+    drawBursts();
+    // far-off lightning, now and then, in rooms that face the storm
+    if (S.room !== 'cellar') {
+      const cyc = t % 17;
+      if (cyc < 0.09 || (cyc > 0.16 && cyc < 0.22)) {
+        c.fillStyle = 'rgba(214,228,255,' + (cyc < 0.09 ? 0.16 : 0.10) + ')';
+        c.fillRect(0, 0, W, 600);
+      }
+    }
     if (!S.modal) {
       // smallest rect wins, so fish beats pantry, drawer beats desk
       const sorted = hs.slice().sort((a, b) => a.w * a.h - b.w * b.h);
@@ -370,16 +552,33 @@
     if (S.modal === 'code') drawCode();
     else if (S.modal === 'books') drawBooks();
     else if (S.modal === 'valves') drawValves();
+    else if (S.modal === 'flags') drawFlags(t);
+    else if (S.modal === 'weights') drawWeights();
     else if (S.modal === 'lens') drawLens(t);
     else if (S.modal === 'logbook') drawLogbook();
     else if (S.modal === 'hint') drawHint();
     else if (S.modal === 'help') drawHelp();
+    G.tickToast();
     if (S.toast && performance.now() < S.toastUntil) {
+      // toast slides gently in, holds, and fades
+      const age = 2600 - (S.toastUntil - performance.now());
+      const alpha = Math.min(1, age / 220, (S.toastUntil - performance.now()) / 420);
+      c.save(); c.globalAlpha = Math.max(0, alpha);
       c.font = '600 16.5px Georgia, serif';
       const tw = c.measureText(S.toast).width + 40;
-      c.fillStyle = 'rgba(24,20,30,0.94)'; rr(640 - tw / 2, 104, tw, 38, 19); c.fill();
-      c.strokeStyle = 'rgba(242,193,78,0.7)'; c.lineWidth = 1.6; rr(640 - tw / 2, 104, tw, 38, 19); c.stroke();
-      text('✦ ' + S.toast, 640, 128, '600 16.5px Georgia, serif', '#fdf3d8', 'center');
+      const ty = 104 - (1 - Math.min(1, age / 220)) * 12;
+      c.fillStyle = 'rgba(24,20,30,0.94)'; rr(640 - tw / 2, ty, tw, 38, 19); c.fill();
+      c.strokeStyle = 'rgba(242,193,78,0.7)'; c.lineWidth = 1.6; rr(640 - tw / 2, ty, tw, 38, 19); c.stroke();
+      text('✦ ' + S.toast, 640, ty + 24, '600 16.5px Georgia, serif', '#fdf3d8', 'center');
+      c.restore();
+    }
+    // room-transition fade: the storm blinks, and Miso is elsewhere
+    if (S.fadeT0) {
+      const fp = (performance.now() - S.fadeT0) / 480;
+      if (fp < 1) {
+        c.fillStyle = 'rgba(5,7,16,' + (0.88 * (1 - fp)) + ')';
+        c.fillRect(0, 0, W, 600);
+      }
     }
   }
 
@@ -390,13 +589,22 @@
     c.fillStyle = g; c.fillRect(0, 0, W, 52);
     c.fillStyle = 'rgba(242,193,78,0.5)'; c.fillRect(0, 52, W, 1.6);
     text('✦ ' + G.ROOM_NAMES[S.room], 20, 34, '700 20px Georgia, serif', '#fdf3d8');
-    // objective, centred, trimmed to fit
+    // objective, centred, trimmed to fit — capped well short of the
+    // star counter at x=884 so the two never crowd each other
     c.font = 'italic 15.5px Georgia, serif';
     let obj = G.objective();
-    while (c.measureText(obj).width > 560 && obj.length > 10) obj = obj.slice(0, -2);
+    while (c.measureText(obj).width > 410 && obj.length > 10) obj = obj.slice(0, -2);
     if (obj !== G.objective()) obj += '…';
-    text(obj, 640, 33, 'italic 15.5px Georgia, serif', '#c9d4ee', 'center');
-    text('⏱ ' + fmtTime(G.elapsedMs()), 948, 34, '600 18px Georgia, serif', '#f2c14e', 'center');
+    text(obj, 640, 30, 'italic 15.5px Georgia, serif', '#c9d4ee', 'center');
+    // progress pips: one per stage of the night, filled as Miso advances
+    const total = G.stageCount, cur = S.flags.lampLit ? total : G.stageIndex;
+    for (let i = 0; i < total; i++) {
+      const px = 640 - (total - 1) * 9 + i * 18;
+      c.fillStyle = i < cur ? '#f2c14e' : (i === cur ? 'rgba(255,233,168,0.95)' : 'rgba(201,212,238,0.32)');
+      c.beginPath(); c.arc(px, 44, i === cur ? 3.6 : 2.7, 0, 7); c.fill();
+    }
+    text('✦ ' + G.starsFound() + '/5', 884, 34, '600 16px Georgia, serif', '#f2c14e', 'center');
+    text('⏱ ' + fmtTime(G.elapsedMs()), 952, 34, '600 18px Georgia, serif', '#f2c14e', 'center');
     // While a puzzle modal is open the top bar steps aside (Sound stays
     // live): Hint/Help must not yank the modal away mid-puzzle.
     button(1004, 8, 82, 36, '💡 Hint', () => { S.modalData = G.nextHint(); S.modal = 'hint'; AU.click(); }, { fontSize: 14.5, disabled: !!S.modal });
@@ -506,7 +714,8 @@
       study: { ArrowRight: 'toKitchen', ArrowUp: 'lampdoor' },
       kitchen: { ArrowLeft: 'toStudy', ArrowDown: 'hatch' },
       cellar: { ArrowRight: 'toKitchenUp', ArrowUp: 'toKitchenUp' },
-      lamp: { ArrowLeft: 'toStudyDown', ArrowDown: 'toStudyDown' }
+      watch: { ArrowLeft: 'toStudyDown', ArrowDown: 'toStudyDown', ArrowUp: 'ironhatch', ArrowRight: 'ironhatch' },
+      lamp: { ArrowLeft: 'toWatchDown', ArrowDown: 'toWatchDown' }
     };
     const dest = nav[S.room] && nav[S.room][ev.key];
     if (dest) { ev.preventDefault(); G.act(dest); }
@@ -529,16 +738,17 @@
       G.say('The gull holds an iron key in its beak and regards Miso the way bankers regard weather. It wants paying. In fish, obviously.');
       mouse = { x: 1030, y: 300 };
     } else if (shot === '3') {
-      S.room = 'cellar'; S.catX = S.catTargetX = 512;
-      S.inv = ['matches', 'cloth', 'crank', 'lantern_lit', 'oilcan_empty', 'iron_key'];
-      Object.assign(S.flags, { drawerOpen: true, matchesTaken: true, bookcaseOpen: true, crankTaken: true, lanternTaken: true, lanternLit: true, fishTaken: true, gullGone: true, ironKeyTaken: true, oilCanTaken: true });
-      G.say('Down into the cellar, lantern held high. “First the sea, then the sun, then the rose” — the keeper’s chalk waits above three coloured valves.');
-      mouse = { x: 300, y: 200 };
+      S.room = 'watch'; S.catX = S.catTargetX = 512;
+      S.inv = ['matches', 'cloth', 'crank', 'lantern_lit', 'oilcan_full', 'wick'];
+      S.weights = [3];
+      Object.assign(S.flags, { drawerOpen: true, matchesTaken: true, bookcaseOpen: true, crankTaken: true, lanternTaken: true, lanternLit: true, fishTaken: true, gullGone: true, ironKeyTaken: true, oilCanTaken: true, valvesSolved: true, wickCrateOpen: true, wickTaken: true, lampDoorOpen: true, star_study: true, star_kitchen: true });
+      G.say('The watch room, halfway to the light: signal flags in their locker, the home signal on the chart, and an iron hatch that wants exactly eight stone of counterweight.');
+      mouse = { x: 470, y: 300 };
     } else if (shot === '4') {
       S.room = 'lamp'; S.catX = S.catTargetX = 380;
       S.inv = ['matches'];
-      S.lens = [0, 0, 0]; S.crankTurns = 3;
-      Object.assign(S.flags, { lampDoorOpen: true, lensClean: true, lensAligned: true, lampOiled: true, wickIn: true, crankIn: true, crankCharged: true, lampLit: true });
+      S.lens = [0, 0, 0]; S.crankTurns = 3; S.weights = [3, 5];
+      Object.assign(S.flags, { lampDoorOpen: true, signalOpen: true, winchTaken: true, winchIn: true, hatchOpen: true, lensClean: true, lensAligned: true, lampOiled: true, wickIn: true, crankIn: true, crankCharged: true, lampLit: true, star_study: true, star_kitchen: true, star_cellar: true, star_watch: true });
       S.finishedMs = 512000;
       G.say('The match flares, the wick catches, and the great lens throws a turning beam of gold across the storm. Out on the water, the mail ship answers with her bell.');
       mouse = { x: 640, y: 300 };
@@ -562,7 +772,13 @@
       () => { G.valvePress('sea'); G.valvePress('sun'); G.valvePress('rose'); },
       () => G.act('barrel'), () => G.act('wickcrate'), () => G.act('wickcrate'),
       () => G.act('toKitchenUp'), () => G.act('toStudy'),
+      () => G.act('star_study'),
       () => G.act('lampdoor'), () => G.act('lampdoor'),
+      () => G.act('signalchart'), () => G.act('flaglocker'),
+      () => { G.flagPress('wave'); G.flagPress('moon'); G.flagPress('star'); },
+      () => G.act('flaglocker'), () => G.act('winch'), () => G.act('winch'),
+      () => { G.toggleWeight(3); G.toggleWeight(5); G.pullWinch(); },
+      () => G.act('ironhatch'),
       () => G.act('lens'), () => G.act('lens'),
       () => { for (let r = 0; r < 3; r++) while (G.S.lens[r] !== 0) G.lensRing(r); },
       () => { G.S.modal = null; },
@@ -571,7 +787,11 @@
       () => G.act('lens')
     ];
     steps.forEach(fn => fn());
-    return { lampLit: !!G.S.flags.lampLit, room: G.S.room, inv: G.S.inv.slice(), dialog: G.S.dialog };
+    return {
+      lampLit: !!G.S.flags.lampLit, room: G.S.room, inv: G.S.inv.slice(),
+      stars: G.starsFound(), achievements: G.achievementsEarned().map(a => a.id),
+      dialog: G.S.dialog
+    };
   };
 
   function frame(now) {
