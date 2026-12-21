@@ -1,0 +1,39 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #0b1020; }
+body {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  background:
+    radial-gradient(1100px 600px at 50% -10%, #233257 0%, transparent 60%),
+    radial-gradient(800px 500px at 85% 110%, #3a2a18 0%, transparent 55%),
+    #0b1020;
+  font-family: Georgia, 'Times New Roman', serif;
+  padding: 18px;
+}
+/* Never let the 16:9 stage outgrow a short window: cap the frame width
+   by viewport height too, so the canvas is scaled, not squeezed away. */
+#frame { width: min(1280px, 100%, max(280px, calc((100dvh - 120px) * 16 / 9))); }
+canvas#game {
+  display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.65), 0 0 0 1px rgba(255,214,150,.18), 0 0 90px rgba(255,170,60,.08);
+  cursor: pointer; background: #141a2e; touch-action: manipulation;
+}
+#fallback {
+  color: #9fb0d8; font-size: 14px; line-height: 1.55; text-align: center;
+  margin: 12px auto 0; max-width: 900px;
+}
+#rotate-hint {
+  display: none;
+  color: #f2c14e; font-size: 15px; line-height: 1.45; text-align: center;
+  margin: 12px auto 0; max-width: 520px;
+}
+/* Small / portrait screens: the long fallback paragraph would eat the
+   stage, so swap it for a one-line nudge to rotate. */
+@media (max-width: 640px), (max-height: 520px) {
+  body { padding: 8px; }
+  #fallback { display: none; }
+}
+@media (orientation: portrait) and (max-width: 900px) {
+  #rotate-hint { display: block; }
+}
