@@ -15,13 +15,17 @@ bribe a gull in fish, dry your matches at the embers, read signal flags,
 balance a counterweight to exactly eight stone — then relight the great
 lamp before the ship finds the rocks, and work the signal shutter to
 **answer her in light: short, short, long**. Five brass stars glint, one
-per room, for the cat who looks; twelve achievements mark the night
-(yes, one is for petting Miso). A keeper's map tracks every room's work
-and pads you straight back to opened rooms; a clue journal keeps every
-clue she reads. Pure static files, no network, no libraries: every room
+per room, for the cat who looks, beside five sealed **keeper's notes**
+telling the story of the keeper, the gull Biscuit, and the mail ship
+*Wren*; thirteen achievements mark the night (yes, one is for petting
+Miso). A keeper's map tracks every room's work — stars and notes
+included — and pads you straight back to opened rooms; a clue journal
+keeps every clue she reads; your best night is remembered on the title
+screen. Pure static files, no network, no libraries: every room
 — and the title panorama, beam sweeping the storm sea — is drawn
 procedurally on a 2D canvas, and every sound (rain, thunder, locks, the
-gull, the lamp catching, Miso's purr) is synthesised with WebAudio.
+gull, the lamp catching, Miso's purr, and a slow generative music-box
+waltz under it all) is synthesised with WebAudio.
 
 ![Title panorama: the lighthouse on its rocks, beam sweeping a storm sea, the mail ship's red light blinking — and Miso, on duty](screenshots/1-study.jpg)
 
@@ -52,7 +56,10 @@ gull, the lamp catching, Miso's purr) is synthesised with WebAudio.
 ## How it plays
 
 - **Click glowing hotspots** to look, take, open and use — they label
-  themselves on hover, and Miso pads over to whatever you click.
+  themselves on hover, and Miso trots over to whatever you click, scarf
+  bouncing. The opening minute teaches itself: a trail of pawprints
+  points from Miso to the logbook, the stopped clock, the brass wheels
+  and the fireplace embers, then fades once the night is under way.
 - **Satchel inventory** along the bottom: click an item to select and read
   about it, click it again to use it on the spot, or click a hotspot to use
   it there. Carrying the right item and clicking the right place also just
@@ -79,18 +86,24 @@ gull, the lamp catching, Miso's purr) is synthesised with WebAudio.
 - **Pet Miso** (`C` or the 🐾 button): hearts, a synthesised purr, and
   her ears swivelling back to whatever the night needs next. Five pets
   earn *Certified Good Cat*. Morale is a mechanic.
-- **Five brass stars + twelve achievements.** One star glints in each
-  room for the cat who looks, and the night's best moments — negotiating
-  with the gull, reading the flags, balancing the counterweight, keeping
-  every clue, answering in light — earn named achievements, shown on the
-  victory screen beside a *SHIP SAFE* stamp and a one-click **result
-  card** to copy and share your grade.
+- **Five brass stars, five keeper's notes, thirteen achievements.** One
+  star glints in each room for the cat who looks, and one sealed note
+  waits beside it — written over the years for a cat who might one night
+  be on duty alone. Together they name the gull (Biscuit, transactional),
+  the ship (the *Wren*, out of Greyharbour) and the keeper's faith in
+  his cat. The night's best moments — negotiating with the gull, reading
+  the flags, balancing the counterweight, keeping every clue, finding
+  every letter, answering in light — earn named achievements, shown on
+  the victory screen beside a *SHIP SAFE* stamp, your best-night record,
+  and a one-click **result card** to copy and share your grade.
 - **Three-tier hints** (`H` or the Hint button): a nudge, then a pointer,
   then the plain answer. The objective line always says what "now" is,
   and progress pips under it track the night stage by stage.
 - **Timer + grade** (S–C) on the victory screen, counting hints against
-  you and brass stars, kept clues and the answered signal for you — the
-  epilogue itself is off the clock, and the night never truly runs out.
+  you and brass stars, keeper's notes, kept clues and the answered
+  signal for you — the epilogue itself is off the clock, the night never
+  truly runs out, and your best grade and time wait on the title screen
+  as a quiet reason to play again.
   Progress **auto-saves** in your browser; Continue picks the storm back
   up where you left it (older saves, even one standing in a lit lamp
   room mid-signal, are migrated safely).

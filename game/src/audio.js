@@ -12,6 +12,7 @@
     master = ctx.createGain(); master.gain.value = muted ? 0 : 0.55;
     master.connect(ctx.destination);
     startRain();
+    startMusic();
     started = true;
     return true;
   }
@@ -57,6 +58,34 @@
     src.connect(f); f.connect(rainGain); rainGain.connect(master); src.start();
   }
 
+  // A slow generative music-box waltz under the rain: four chords
+  // (Am – F – C – G) arpeggiated sparsely, a soft bass note at each
+  // bar, and now and then a high harmonic like a distant harbour bell.
+  // Quiet enough to think over; it is the keeper's gramophone, remembered.
+  let musicTimer = null, musicStep = 0;
+  const CHORDS = [
+    [220.00, 261.63, 329.63, 392.00],
+    [174.61, 220.00, 261.63, 349.23],
+    [196.00, 261.63, 329.63, 392.00],
+    [196.00, 246.94, 293.66, 392.00]
+  ];
+  const ARP = [0, 2, 1, 3, 2, 1, 2, -1];   // -1 = a held breath
+  function startMusic() {
+    if (musicTimer) return;
+    musicTimer = setInterval(() => {
+      if (!ctx || muted) return;
+      const bar = Math.floor(musicStep / ARP.length) % CHORDS.length;
+      const chord = CHORDS[bar], idx = ARP[musicStep % ARP.length];
+      if (musicStep % ARP.length === 0) tone(chord[0] / 2, 2.6, 'sine', 0.045);
+      if (idx >= 0) {
+        tone(chord[idx] * 2, 1.5, 'triangle', 0.026);
+        tone(chord[idx] * 4, 0.9, 'sine', 0.007);
+      }
+      if (musicStep % 32 === 24) tone(1046.5, 2.2, 'sine', 0.012);  // far bell
+      musicStep++;
+    }, 460);
+  }
+
   const S = {
     unlock() { ensure(); },
     get muted() { return muted; },
@@ -93,6 +122,11 @@
       tone(1046, 0.6, 'triangle', 0.12, null, 0.86);
     },
     star() { [1318, 1568, 2093].forEach((f, i) => tone(f, 0.34, 'sine', 0.09, null, i * 0.07)); },
+    // Finding one of the keeper's notes: paper, then a small warm chord.
+    note() {
+      noise(0.18, 0.06, 2400, 'bandpass');
+      [659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.55, 'triangle', 0.07, null, 0.08 + i * 0.09));
+    },
     // A soft two-note chime under the purr when Miso is petted.
     heart() { tone(880, 0.22, 'sine', 0.07); tone(1175, 0.3, 'sine', 0.06, null, 0.1); },
     // The signal shutter: a clack, then the beam's bright hum — short

@@ -281,8 +281,12 @@
   }
 
   // ---- Miso the cat -------------------------------------------------------
-  function drawCat(c, x, y, t, mood) {
+  function drawCat(c, x, y, t, mood, walkPhase) {
     c.save(); c.translate(x, y);
+    // Padding to a clicked hotspot: a purposeful little trot — paws
+    // alternating, body leaning into it, scarf bouncing behind.
+    const walking = walkPhase !== undefined && walkPhase !== null;
+    if (walking) c.rotate(Math.sin(walkPhase) * 0.035);
     const breathe = Math.sin(t * 2.1) * 1.6;
     c.fillStyle = 'rgba(0,0,0,0.4)'; c.beginPath(); c.ellipse(0, 4, 46, 10, 0, 0, 7); c.fill();
     // tail, wagging with intent
@@ -302,10 +306,17 @@
     // cream chest
     c.fillStyle = '#efe6d2';
     c.beginPath(); c.ellipse(-4, -34, 17, 30, 0.12, 0, 7); c.fill();
-    // front paws
+    // front paws — planted when sitting, trotting when padding somewhere
+    const stepA = walking ? Math.sin(walkPhase) * 11 : 0;
+    const stepB = walking ? Math.sin(walkPhase + Math.PI) * 11 : 0;
+    const liftA = walking ? Math.max(0, Math.cos(walkPhase)) * 7 : 0;
+    const liftB = walking ? Math.max(0, -Math.cos(walkPhase)) * 7 : 0;
     c.fillStyle = '#35313f';
-    rr(c, -30, -12, 17, 13, 6); c.fill(); rr(c, -6, -12, 17, 13, 6); c.fill();
-    c.fillStyle = '#efe6d2'; rr(c, -30, -6, 17, 7, 4); c.fill(); rr(c, -6, -6, 17, 7, 4); c.fill();
+    rr(c, -30 + stepA, -12 - liftA, 17, 13, 6); c.fill();
+    rr(c, -6 + stepB, -12 - liftB, 17, 13, 6); c.fill();
+    c.fillStyle = '#efe6d2';
+    rr(c, -30 + stepA, -6 - liftA, 17, 7, 4); c.fill();
+    rr(c, -6 + stepB, -6 - liftB, 17, 7, 4); c.fill();
     // idle life: every few seconds a paw comes up for a wash, duty or no
     // duty (main.js freezes t under reduced-motion, so this stills too)
     const groom = t % 11;

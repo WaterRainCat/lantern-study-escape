@@ -100,8 +100,33 @@
     { id: 'ach_journal', icon: '📓', title: 'Every Clue Kept' },
     { id: 'ach_lamp',    icon: '🗼', title: 'Keeper of the Light' },
     { id: 'ach_signal',  icon: '🔦', title: 'Answer in Light' },
-    { id: 'ach_pet',     icon: '🐾', title: 'Certified Good Cat' }
+    { id: 'ach_pet',     icon: '🐾', title: 'Certified Good Cat' },
+    { id: 'ach_notes',   icon: '✉',  title: 'Letters by Lamplight' }
   ];
+  // ---- the keeper's notes ---------------------------------------------------
+  // Five sealed notes, one tucked away in each room, written over the
+  // years for a cat who might one night be on duty alone. Pure story —
+  // no puzzle needs them — but together they tell who the keeper is,
+  // who the gull is, and whose light Miso is really keeping. Flags
+  // note_* are plain booleans, so old saves carry them unchanged.
+  const NOTES = [
+    { id: 'note_study', room: 'study', x: 850, y: 448,
+      title: 'Note I — by the fireplace',
+      text: '“For Miso, in case of a dark lamp: you already know this house better than I do. The drawer, the painting, the gull — I have left you a trail of small certainties. Follow them in order and do not nap until the beam turns. — K.”' },
+    { id: 'note_kitchen', room: 'kitchen', x: 62, y: 100,
+      title: 'Note II — behind the herbs',
+      text: '“The gull is called Biscuit. She has stolen four keys, one wedding ring and my dignity, in that order. She is not wicked, only transactional. One sardine, held out politely, settles all accounts. — K.”' },
+    { id: 'note_cellar', room: 'cellar', x: 536, y: 104,
+      title: 'Note III — above the crates',
+      text: '“My father chalked the valve order on this wall in 1962 and made me recite it before supper. Sea, sun, rose. I have kept his chalk, his oil can, and — on the evidence of tonight — his habit of trusting a cat with the light. — K.”' },
+    { id: 'note_watch', room: 'watch', x: 82, y: 462,
+      title: 'Note IV — under the coat pegs',
+      text: '“The mail ship is the Wren, out of Greyharbour, and her captain flashes the home signal even in clear weather, out of superstition and affection. Wave, moon, star. Answer her kindly; she worries. — K.”' },
+    { id: 'note_lamp', room: 'lamp', x: 166, y: 164,
+      title: 'Note V — taped to the glass',
+      text: '“If you are reading this by lamplight, the lamp is lit and I am very proud. If you are reading it in the dark: oil, wick, crank, match — then short, short, long, so the Wren knows she is seen. You were always the keeper, Miso. I just kept the house. — K.”' }
+  ];
+  function notesFound() { return NOTES.filter(n => S.flags[n.id]).length; }
   // ---- clue journal ---------------------------------------------------------
   // Every clue Miso actually reads is kept here (flags clue_*), so a player
   // who found the painting an hour ago can re-read its order without
@@ -283,6 +308,25 @@
     save();
   }
 
+  // ---- first pawsteps --------------------------------------------------------
+  // The opening minute teaches itself: until the matches are dry, a trail
+  // of pawprints and a soft ring point at the one thing worth clicking
+  // next (logbook → clock → drawer → matches → fireplace). It only ever
+  // suggests; every hotspot stays clickable, and once the night is truly
+  // under way the pawprints fade and Miso is on her own — as intended.
+  function guideTarget() {
+    const f = S.flags;
+    if (S.screen !== 'play' || S.modal || S.room !== 'study') return null;
+    if (!f.drawerOpen) {
+      if (!f.clue_logbook) return { x: 395, y: 427, label: 'Start here — the logbook' };
+      if (!f.clue_clock) return { x: 768, y: 152, label: 'Then — the stopped clock' };
+      return { x: 245, y: 520, label: 'The three brass wheels…' };
+    }
+    if (!f.matchesTaken) return { x: 245, y: 492, label: 'Take the matches' };
+    if (has('matches_damp')) return { x: 1120, y: 500, label: 'Dry them at the embers' };
+    return null;
+  }
+
   // ---- keeper's map + Miso herself -----------------------------------------
   // The map (P) shows every room's work at a glance — tasks ticked, star
   // found or still glinting — and lets Miso pad straight to any room she
@@ -320,6 +364,7 @@
       id: d[0], icon: d[1], name: ROOM_NAMES[d[0]],
       current: S.room === d[0], unlocked: roomUnlocked(d[0]),
       visited: !!f['visited_' + d[0]], star: !!f['star_' + d[0]],
+      note: !!f['note_' + d[0]],
       tasks: d[2].map(t => ({ label: t[0], done: !!t[1] })),
       lockedNote: d[3]
     }));
@@ -414,6 +459,10 @@
       add('ship', 120, 400, 280, 130, 'The mail ship');
       add('star_lamp', 1124, 430, 46, 46, 'Something glints ✦', () => !f.star_lamp);
     }
+    // One sealed keeper's note per room, until Miso finds it.
+    NOTES.forEach(n => {
+      if (n.room === S.room) add(n.id, n.x, n.y, 46, 46, 'A sealed note ✉', () => !f[n.id]);
+    });
     return hs;
   }
 
@@ -434,6 +483,22 @@
         : 'A little brass star, warm from hiding. The keeper hid one in every room, years ago, “for the cat who looks”. That is ' + n + ' of five.');
       if (n >= 5) unlock('ach_stars');
       save();
+      return;
+    }
+    if (id.indexOf('note_') === 0) {
+      const note = NOTES.find(n => n.id === id);
+      if (note && !f[id]) {
+        f[id] = true;
+        if (A().note) A().note(); else A().page();
+        burst(note.x + 23, note.y + 23, '#ffe9a8', 'heart');
+        const n = notesFound();
+        toast('Keeper’s note ✉ ' + n + ' of 5 — ' + note.title);
+        say(note.text + (n >= 5
+          ? ' Five notes, five rooms, one keeper who believed in her all along. Miso sits with that for a moment, tail curled neat.'
+          : ''));
+        if (n >= 5) unlock('ach_notes');
+        save();
+      }
       return;
     }
     switch (id) {
@@ -724,7 +789,7 @@
       burst(640, 296, '#ffe9a8'); burst(330, 470, '#bfe3ff'); burst(900, 220, '#fff3c4');
       if (A().shipBell) { A().shipBell(); setTimeout(() => A().shipBell(), 700); }
       setTimeout(() => A().fanfare(), 500);
-      say('Short… short… loooong. Across the storm the mail ship answers — bell, lamp, and a long grateful blast of her horn — and turns, safe and certain, for the harbour channel. Miso sits very straight in the turning light. Keeper-cat. Lamp lit, ship answered, night kept.');
+      say('Short… short… loooong. Across the storm the Wren answers — bell, lamp, and a long grateful blast of her horn — and turns, safe and certain, for the harbour channel. Miso sits very straight in the turning light. Keeper-cat. Lamp lit, ship answered, night kept.');
       save();
       setTimeout(() => { if (S.screen === 'play') S.screen = 'win'; }, 3400);
     } else {
@@ -890,11 +955,12 @@
     // is worth a little. The epilogue itself is off the clock.
     const mins = elapsedMs() / 60000;
     const score = mins + S.hintsUsed * 1.5 - starsFound() * 0.4
-      - (S.flags.signalDone ? 1.2 : 0) - cluesFound() * 0.05;
-    if (score <= 6) return { grade: 'S', title: 'Keeper of the Light' };
-    if (score <= 11) return { grade: 'A', title: 'First Mate Miso' };
-    if (score <= 18) return { grade: 'B', title: 'Lantern Apprentice' };
-    return { grade: 'C', title: 'Warm Bed, Lit Lamp' };
+      - (S.flags.signalDone ? 1.2 : 0) - cluesFound() * 0.05
+      - notesFound() * 0.08;
+    if (score <= 6) return { grade: 'S', title: 'Keeper of the Light', score };
+    if (score <= 11) return { grade: 'A', title: 'First Mate Miso', score };
+    if (score <= 18) return { grade: 'B', title: 'Lantern Apprentice', score };
+    return { grade: 'C', title: 'Warm Bed, Lit Lamp', score };
   }
   const SAVE_KEY = 'miso-lighthouse-save-v1';
   function save() {
@@ -1008,7 +1074,7 @@
     S.flags.visited_study = true;
     S.fadeT0 = performance.now();
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-    say('Midnight. The storm took the lamp at 7:42, the keeper is ashore, and the mail ship is feeling for the harbour through the dark. One cat remains on duty. That would be Miso. Click the glowing places — start with the desk, the logbook, the clock.');
+    say('Midnight. The storm took the lamp at 7:42, the keeper is ashore, and the mail ship Wren is feeling for the harbour through the dark. One cat remains on duty. That would be Miso. Follow her pawprints — start with the logbook on the desk.');
     save();
   }
 
@@ -1021,7 +1087,7 @@
     objective, nextHint, elapsedMs, rating, newGame, load, hasSave, save, say,
     tickToast, starsFound, achievementsEarned, ACHIEVEMENTS,
     CLUES, clueFound, cluesFound, noteClue, signalPress, skipSignal,
-    roomProgress, travelTo, petMiso,
+    roomProgress, travelTo, petMiso, guideTarget, NOTES, notesFound,
     BOOK_ORDER, VALVE_ORDER, FLAG_ORDER, WEIGHT_STONES, SIGNAL_ORDER,
     get stageIndex() { return stage(); }, get stageCount() { return STAGES.length; }
   };

@@ -29,16 +29,25 @@
     c.font = font; c.fillStyle = color; c.textAlign = align || 'left'; c.textBaseline = 'alphabetic';
     c.fillText(str, x, y);
   }
-  function wrap(str, x, y, maxW, lineH, font, color, align) {
-    c.font = font; c.fillStyle = color; c.textAlign = align || 'left';
-    const words = String(str).split(/\s+/); let line = '', yy = y;
+  // (Not wrapLines — the journal's helper of that name returns a count.)
+  function wrappedLines(str, maxW, font) {
+    c.font = font;
+    const words = String(str).split(/\s+/), lines = [];
+    let line = '';
     for (const w of words) {
       const test = line ? line + ' ' + w : w;
-      if (c.measureText(test).width > maxW && line) { c.fillText(line, x, yy); yy += lineH; line = w; }
+      if (c.measureText(test).width > maxW && line) { lines.push(line); line = w; }
       else line = test;
     }
-    if (line) c.fillText(line, x, yy);
-    return yy;
+    if (line) lines.push(line);
+    return lines;
+  }
+  function wrap(str, x, y, maxW, lineH, font, color, align) {
+    c.font = font; c.fillStyle = color; c.textAlign = align || 'left';
+    let yy = y;
+    const lines = wrappedLines(str, maxW, font);
+    for (const line of lines) { c.fillText(line, x, yy); yy += lineH; }
+    return lines.length ? yy - lineH : y;
   }
   function panel(x, y, w, h, fill) {
     c.save();
@@ -156,7 +165,7 @@
     wrap('The lamp died at 7:42. The keeper is ashore, the mail ship is feeling for the harbour through the storm — and the only soul on duty is a cat in a red scarf.',
       640, 292, 760, 25, 'italic 18.5px Georgia, serif', '#e6ecfa', 'center');
     // the night at a glance, for a player deciding in five seconds
-    const chips = ['🗼 5 hand-painted rooms', '🧩 9 linked puzzles', '✦ 5 brass stars', '🔦 answer in light', '🐾 pet the cat'];
+    const chips = ['🗼 5 hand-painted rooms', '🧩 9 linked puzzles', '✦ 5 brass stars', '✉ 5 keeper’s notes', '🔦 answer in light', '🐾 pet the cat'];
     c.font = '600 14.5px Georgia, serif';
     const chipWs = chips.map(s => c.measureText(s).width + 30);
     let chipX = 640 - (chipWs.reduce((a, b) => a + b, 0) + (chips.length - 1) * 10) / 2;
@@ -166,7 +175,15 @@
       text(s, chipX + chipWs[i] / 2, 360, '600 14.5px Georgia, serif', '#f3e8cf', 'center');
       chipX += chipWs[i] + 10;
     });
-    for (let i = 0; i < 5; i++) ART.brassStar(c, 560 + i * 40, 396, t + i * 0.7);
+    // five brass stars in a shallow arc over Miso's ears — a crown she
+    // has not earned yet, kept clear of the ears themselves
+    for (let i = 0; i < 5; i++) {
+      c.save();
+      c.translate(564 + i * 38, 388 + Math.abs(i - 2) * 7);
+      c.scale(0.72, 0.72);
+      ART.brassStar(c, 0, 0, t + i * 0.7);
+      c.restore();
+    }
     const hasSave = G.hasSave();
     const behindModal = !!S.modal;
     if (hasSave) {
@@ -179,8 +196,45 @@
     button(650, 614, 130, 40, '⚙ Access', () => { AU.unlock(); S.modal = 'settings'; }, { fontSize: 15, disabled: behindModal });
     text('Mouse or touch · H hint · J journal · P map · C pet Miso · ←/→ rooms · progress auto-saves',
       640, 692, '14.5px Georgia, serif', 'rgba(201,212,238,0.85)', 'center');
+    const best = readBest();
+    if (best) {
+      const label = '🏆 Best night: Grade ' + best.grade + ' · ' + fmtTime(best.ms);
+      c.font = '600 15px Georgia, serif';
+      const bw = c.measureText(label).width + 34;
+      c.fillStyle = 'rgba(14,16,30,0.82)'; rr(W - bw - 18, 18, bw, 36, 18); c.fill();
+      c.strokeStyle = 'rgba(242,193,78,0.65)'; c.lineWidth = 1.5; rr(W - bw - 18, 18, bw, 36, 18); c.stroke();
+      text(label, W - bw / 2 - 18, 42, '600 15px Georgia, serif', '#f2c14e', 'center');
+    }
     if (S.modal === 'help') drawHelp();
     else if (S.modal === 'settings') drawSettings();
+  }
+
+  // The best night so far, kept on the device: a quiet reason to play
+  // again and beat your own keeper-cat record.
+  const BEST_KEY = 'miso-lighthouse-best-v1';
+  function readBest() {
+    try {
+      const d = JSON.parse(localStorage.getItem(BEST_KEY) || 'null');
+      if (d && typeof d.grade === 'string' && typeof d.ms === 'number' && typeof d.score === 'number') return d;
+    } catch (e) { /* private mode */ }
+    return null;
+  }
+  let bestRecordedFor = '';
+  function recordBest() {
+    const S = G.S, r = G.rating();
+    const key = S.finishedMs + ':' + (S.flags.signalDone ? '1' : '0') + ':' +
+      S.hintsUsed + ':' + r.score;
+    if (bestRecordedFor === key) return readBest();
+    bestRecordedFor = key;
+    const prev = readBest();
+    if (!prev || r.score < prev.score) {
+      try {
+        localStorage.setItem(BEST_KEY, JSON.stringify(
+          { grade: r.grade, title: r.title, ms: G.elapsedMs(), score: r.score }));
+      } catch (e) { /* ignore */ }
+      return readBest();
+    }
+    return prev;
   }
 
   // A shareable result card: one click copies the night's report card
@@ -190,7 +244,8 @@
     const S = G.S, r = G.rating();
     const card = '🗼 Miso’s Midnight Lighthouse — Grade ' + r.grade + ' (' + r.title + ')\n' +
       '⏱ ' + fmtTime(G.elapsedMs()) + ' · 💡 ' + S.hintsUsed + ' hints · ✦ ' +
-      G.starsFound() + '/5 brass stars · 📓 ' + G.cluesFound() + '/' + G.CLUES.length + ' clues' +
+      G.starsFound() + '/5 brass stars · ✉ ' + G.notesFound() + '/5 keeper’s notes · 📓 ' +
+      G.cluesFound() + '/' + G.CLUES.length + ' clues' +
       (S.flags.signalDone ? ' · 🔦 answered in light (··—)' : '') +
       ' · 🐾 petted ' + S.petCount + '×\n' +
       'The lamp is lit and the mail ship is safe. Keeper-cat on duty. 🐱';
@@ -236,20 +291,24 @@
       ['Time', fmtTime(G.elapsedMs())],
       ['Hints used', String(S.hintsUsed)],
       ['Brass stars', G.starsFound() + ' / 5'],
+      ['Keeper’s notes', G.notesFound() + ' / 5'],
       ['Clues kept', G.cluesFound() + ' / ' + G.CLUES.length],
       ['Ship answered', S.flags.signalDone ? '· · — ✓' : '—']
     ];
     stats.forEach((s, i) => {
-      const x = 490 + i * 110;
-      text(s[1], x, 386, '700 28px Georgia, serif', '#fdf3d8', 'center');
-      text(s[0], x, 408, '13px Georgia, serif', '#9fb0d8', 'center');
+      const x = 460 + i * 100;
+      text(s[1], x, 386, '700 25px Georgia, serif', '#fdf3d8', 'center');
+      text(s[0], x, 408, '12.5px Georgia, serif', '#9fb0d8', 'center');
     });
+    const best = recordBest();
     // achievement wall: earned in gold, the rest as silhouettes to chase
     const earned = G.achievementsEarned();
-    text('Achievements  ' + earned.length + ' / ' + G.ACHIEVEMENTS.length, 710, 444,
-      '600 14.5px Georgia, serif', '#c9d4ee', 'center');
+    text('Achievements  ' + earned.length + ' / ' + G.ACHIEVEMENTS.length +
+      (best ? '    ·    🏆 Best night: Grade ' + best.grade + ' · ' + fmtTime(best.ms) +
+        (best.ms === G.elapsedMs() && best.grade === r.grade ? ' (tonight!)' : '') : ''),
+      710, 444, '600 14.5px Georgia, serif', '#c9d4ee', 'center');
     G.ACHIEVEMENTS.forEach((a, i) => {
-      const spacing = 46, x = 710 - (G.ACHIEVEMENTS.length - 1) * spacing / 2 + i * spacing;
+      const spacing = 43, x = 710 - (G.ACHIEVEMENTS.length - 1) * spacing / 2 + i * spacing;
       const got = !!S.flags[a.id];
       c.save();
       if (!got) c.globalAlpha = 0.28;
@@ -281,7 +340,7 @@
       '•  Click (or tap) glowing hotspots to look, take, open and use. Miso pads over to whatever you click.',
       '•  Items collect in the tray below: click to select & read, click again to use on the spot, or click a hotspot to use it there. Carrying the right item and clicking the right place also just works.',
       '•  Every clue lives in the rooms — logbook, painting, chalk, signal chart — and every clue Miso reads is kept in her journal (J / Clues button). Nothing needs guessing.',
-      '•  Five brass stars glint, one per room, and twelve achievements mark the night — keeping every clue, answering the ship in light, and petting Miso five times among them. Stars and the signal sweeten your grade.',
+      '•  Five brass stars glint, one per room; five sealed keeper’s notes (✉) are tucked away beside them, telling the story of the keeper, the gull Biscuit, and the mail ship Wren. Thirteen achievements mark the night — keeping every clue, finding every letter, answering the ship in light, and petting Miso five times among them. Stars, notes and the signal sweeten your grade, and your best night is remembered on the title screen.',
       '•  The keeper’s map (P / Map button) shows every room’s work at a glance and pads Miso straight to any room she has opened. Stuck? H gives three hint tiers, nudge to plain answer — and petting Miso (C / 🐾 button) restores morale and refocuses her ears on what is next.',
       '•  When the lamp burns, the night is not quite over: flash the signal shutter short, short, long and answer the mail ship. (Or let the beam speak; she still comes home.)',
       '•  Keys: 1–9 item · H hint · J journal · P map · C pet Miso · ←/→ rooms · Esc close · M mute. ⚙ Access sets big text, high contrast, reduced motion.',
@@ -607,6 +666,13 @@
       c.restore();
       text(room.star ? 'star ✓' : 'star ?', 892, y + 62, '11.5px Georgia, serif',
         room.star ? '#f2c14e' : '#8fa0c4', 'center');
+      // keeper's note: sealed envelope found, or still tucked away
+      c.save();
+      if (!room.note) c.globalAlpha = 0.42;
+      text('✉', 838, y + 38, '24px Georgia, serif', room.note ? '#ffe9a8' : '#c9d4ee', 'center');
+      c.restore();
+      text(room.note ? 'note ✓' : 'note ?', 838, y + 62, '11.5px Georgia, serif',
+        room.note ? '#f2c14e' : '#8fa0c4', 'center');
       c.restore();
       if (room.unlocked && !room.current) {
         button(948, y + 14, 82, 40, 'Go →', () => { AU.click(); G.travelTo(room.id); },
@@ -714,14 +780,77 @@
     });
   }
 
+  // A sealed keeper's note, tucked where a curious cat would find it:
+  // cream envelope, red wax seal, breathing a little in the lamplight.
+  function drawNoteEnvelope(x, y, t) {
+    const bob = Math.sin(t * 2.2 + x * 0.02) * 2.4;
+    c.save(); c.translate(x + 23, y + 23 + bob); c.rotate(-0.07);
+    ART.glow(c, 0, 0, 56, 'rgba(255,224,160,0.85)', 0.34 + Math.sin(t * 2.6) * 0.1);
+    c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 10; c.shadowOffsetY = 4;
+    c.fillStyle = '#f0e4c4'; rr(-21, -14, 42, 29, 4); c.fill();
+    c.shadowBlur = 0; c.shadowOffsetY = 0;
+    c.strokeStyle = '#b8a678'; c.lineWidth = 1.8; rr(-21, -14, 42, 29, 4); c.stroke();
+    c.beginPath(); c.moveTo(-21, -13); c.lineTo(0, 3); c.lineTo(21, -13); c.stroke();
+    c.fillStyle = '#b23a3a'; c.beginPath(); c.arc(0, 3, 6.4, 0, 7); c.fill();
+    c.fillStyle = '#f2c14e'; c.beginPath(); c.arc(0, 3, 2.4, 0, 7); c.fill();
+    c.restore();
+  }
+  // First pawsteps: a dotted trail of little pawprints from Miso to the
+  // one thing worth clicking next, with a soft ring and a kind label.
+  // Suggestion only — it vanishes once the matches are dry.
+  function drawGuide(t) {
+    const S = G.S, g = G.guideTarget();
+    if (!g) return;
+    const pulse = settings.reducedMotion ? 0.75 : 0.62 + Math.sin(t * 3.4) * 0.3;
+    c.save();
+    // pawprint trail along a gentle arc from cat to target
+    const x0 = S.catX, y0 = 566, x1 = g.x, y1 = g.y;
+    const mx = (x0 + x1) / 2, my = Math.min(y0, y1) - 46;
+    for (let i = 1; i <= 7; i++) {
+      const p = i / 8, q = 1 - p;
+      const px = q * q * x0 + 2 * q * p * mx + p * p * x1;
+      const py = q * q * y0 + 2 * q * p * my + p * p * y1;
+      const fade = settings.reducedMotion ? 0.5 : 0.24 + 0.5 * Math.abs(Math.sin(t * 2.2 - i * 0.85));
+      c.globalAlpha = fade;
+      c.fillStyle = '#ffe9a8';
+      c.beginPath(); c.ellipse(px, py, 5.2, 4.2, 0.5, 0, 7); c.fill();
+      [-6, -2, 2.4, 6.4].forEach(off => {
+        c.beginPath(); c.ellipse(px + off, py - 5.6 - Math.abs(off) * 0.24, 1.9, 2.5, 0, 0, 7); c.fill();
+      });
+    }
+    c.globalAlpha = 1;
+    // breathing ring on the target
+    c.strokeStyle = 'rgba(255,233,168,' + pulse + ')'; c.lineWidth = 3;
+    c.beginPath(); c.arc(g.x, g.y, 34 + (settings.reducedMotion ? 0 : Math.sin(t * 3.4) * 4), 0, 7); c.stroke();
+    c.strokeStyle = 'rgba(242,193,78,' + (pulse * 0.55) + ')'; c.lineWidth = 1.8;
+    c.beginPath(); c.arc(g.x, g.y, 43 + (settings.reducedMotion ? 0 : Math.sin(t * 3.4) * 5), 0, 7); c.stroke();
+    // label pill, kept on stage
+    c.font = '600 15px Georgia, serif';
+    const tw = c.measureText(g.label).width + 30;
+    const lx = Math.max(10, Math.min(W - tw - 10, g.x - tw / 2));
+    const ly = Math.max(58, g.y - 84);
+    c.fillStyle = 'rgba(18,15,26,0.92)'; rr(lx, ly, tw, 32, 16); c.fill();
+    c.strokeStyle = 'rgba(255,233,168,0.8)'; c.lineWidth = 1.6; rr(lx, ly, tw, 32, 16); c.stroke();
+    text('🐾 ' + g.label, lx + tw / 2, ly + 21, '600 15px Georgia, serif', '#fdf3d8', 'center');
+    c.restore();
+  }
+
   // ---- play screen -------------------------------------------------------------
   function drawPlay(t) {
     const S = G.S;
     ART.drawScene(c, S, t);
-    // Miso, padding toward the last clicked thing
-    S.catX += (S.catTargetX - S.catX) * 0.045;
-    const bob = Math.abs(S.catTargetX - S.catX) > 6 ? Math.abs(Math.sin(t * 9)) * 5 : 0;
-    ART.drawCat(c, S.catX, 596 - bob, t, 'awake');
+    // the room's sealed keeper's note, until Miso finds it
+    G.NOTES.forEach(n => {
+      if (n.room === S.room && !S.flags[n.id]) drawNoteEnvelope(n.x, n.y, t);
+    });
+    // Miso, padding toward the last clicked thing — trotting, not
+    // sliding. Reduced motion freezes the painted scene outright, so
+    // she simply is where she was going: no glide, no trot.
+    if (settings.reducedMotion) S.catX = S.catTargetX;
+    else S.catX += (S.catTargetX - S.catX) * 0.045;
+    const walking = Math.abs(S.catTargetX - S.catX) > 6;
+    const bob = walking ? Math.abs(Math.sin(t * 9)) * 5 : 0;
+    ART.drawCat(c, S.catX, 596 - bob, t, 'awake', walking ? t * 11 : null);
     if (S.room === 'cellar' && S.inv.indexOf('lantern_lit') >= 0) {
       ART.lantern(c, S.catX + 58, 548 - bob, 0.8, true, t);
       ART.glow(c, S.catX + 58, 548, 330, 'rgba(255,176,66,0.8)', 0.34);
@@ -747,6 +876,7 @@
       });
     }
     drawBursts();
+    if (!S.modal) drawGuide(t);
     // far-off lightning, now and then, in rooms that face the storm
     if (S.room !== 'cellar') {
       const cyc = t % 17;
@@ -866,15 +996,46 @@
 
   function drawDialogAndTray(t) {
     const S = G.S;
-    // dialog strip
-    const g = c.createLinearGradient(0, 600, 0, 664);
+    // Dialog strip (600–664, tray below it). The longest lines — a
+    // keeper's note with the all-five suffix, the signal chart — run
+    // ~370 characters, which is three lines in real Georgia at reading
+    // size; a fixed size/offset let the tray paint over the last line.
+    // So measure first: take the largest size that fits two lines
+    // under the MISO label, else three lines beside it (label inline,
+    // text indented), shrinking only as far as needed. Every layout
+    // keeps its last baseline above 656, clear of the tray.
+    let picked = null;
+    for (const base of [16, 14.5, 13.5, 12.5, 11.5]) {
+      const font = fs(base) + 'px Georgia, serif';
+      const two = wrappedLines(S.dialog, 1096, font);
+      if (two.length <= 2) { picked = { font, lines: two, three: false }; break; }
+      if (base <= 13.5) {
+        const three = wrappedLines(S.dialog, 1042, font);
+        if (three.length === 3) { picked = { font, lines: three, three: true }; break; }
+      }
+    }
+    if (!picked) { // longer than anything Miso says today: smallest
+      // size, three-line layout, strip grows up over the floorboards
+      const font = fs(11.5) + 'px Georgia, serif';
+      picked = { font, lines: wrappedLines(S.dialog, 1042, font), three: true };
+    }
+    const n = picked.lines.length;
+    const lineH = settings.bigText ? 17.5 : 17;
+    const firstY = picked.three ? 656 - (n - 1) * lineH
+      : (n === 1 ? 646 : (settings.bigText ? 638 : 640));
+    const top = Math.min(600, (picked.three ? firstY : 622) - 20);
+    const g = c.createLinearGradient(0, top, 0, 664);
     g.addColorStop(0, 'rgba(18,15,28,0.96)'); g.addColorStop(1, 'rgba(18,15,28,0.92)');
-    c.fillStyle = g; c.fillRect(0, 600, W, 64);
-    c.fillStyle = 'rgba(242,193,78,0.55)'; c.fillRect(0, 600, W, 1.6);
-    text('MISO', 22, 622, '700 13px Georgia, serif', '#f2c14e');
-    const long = S.dialog.length > (settings.bigText ? 128 : 168);
-    wrap(S.dialog, 22, long ? 640 : 646, 1096, long ? fs(17) : fs(19),
-      fs(long ? 13.5 : 16) + 'px Georgia, serif', settings.contrast ? '#ffffff' : '#f3ecd9');
+    c.fillStyle = g; c.fillRect(0, top, W, 664 - top);
+    c.fillStyle = 'rgba(242,193,78,0.55)'; c.fillRect(0, top, W, 1.6);
+    text('MISO', 22, picked.three ? firstY : 622, '700 13px Georgia, serif', '#f2c14e');
+    c.font = picked.font;
+    c.fillStyle = settings.contrast ? '#ffffff' : '#f3ecd9';
+    c.textAlign = 'left';
+    picked.lines.forEach((line, i) => {
+      c.fillText(line, picked.three ? 72 : 22,
+        firstY + i * (picked.three || settings.bigText ? lineH : 18.5));
+    });
     // Petting Miso is always available (except mid-puzzle): morale,
     // hearts, and her ears swivelling back to the objective.
     button(1136, 610, 130, 44, '🐾 Pet Miso' + (S.petCount ? ' ×' + S.petCount : ''),
@@ -996,19 +1157,22 @@
     if (shot === '1') {
       // the title panorama itself: tower, sweeping beam, ship, Miso
       S.screen = 'title'; S.room = 'study'; S.catX = S.catTargetX = 640;
-      try { localStorage.removeItem('miso-lighthouse-save-v1'); } catch (e) { /* ignore */ }
+      try {
+        localStorage.removeItem('miso-lighthouse-save-v1');
+        localStorage.removeItem(BEST_KEY);
+      } catch (e) { /* ignore */ }
       mouse = { x: 640, y: 574 };
     } else if (shot === '2') {
       S.room = 'kitchen'; S.catX = S.catTargetX = 700;
       S.inv = ['matches', 'cloth', 'crank'];
-      Object.assign(S.flags, { drawerOpen: true, matchesTaken: true, rugLifted: true, clothTaken: true, bookcaseOpen: true, crankTaken: true });
-      G.say('The gull holds an iron key in its beak and regards Miso the way bankers regard weather. It wants paying. In fish, obviously.');
+      Object.assign(S.flags, { drawerOpen: true, matchesTaken: true, rugLifted: true, clothTaken: true, bookcaseOpen: true, crankTaken: true, note_study: true });
+      G.say('The gull Biscuit holds an iron key in its beak and regards Miso the way bankers regard weather. It wants paying. In fish, obviously. (A sealed keeper’s note glints by the herbs.)');
       mouse = { x: 1030, y: 300 };
     } else if (shot === '3') {
       S.room = 'watch'; S.catX = S.catTargetX = 512;
       S.inv = ['matches', 'cloth', 'crank', 'lantern_lit', 'oilcan_full', 'wick'];
       S.weights = [3];
-      Object.assign(S.flags, { drawerOpen: true, matchesTaken: true, bookcaseOpen: true, crankTaken: true, clothTaken: true, lanternTaken: true, lanternLit: true, fishTaken: true, gullGone: true, ironKeyTaken: true, oilCanTaken: true, valvesSolved: true, wickCrateOpen: true, wickTaken: true, lampDoorOpen: true, star_study: true, star_kitchen: true, visited_study: true, visited_kitchen: true, visited_cellar: true, visited_watch: true, clue_clock: true, clue_logbook: true, clue_painting: true, clue_gull: true, clue_chalk: true });
+      Object.assign(S.flags, { drawerOpen: true, matchesTaken: true, bookcaseOpen: true, crankTaken: true, clothTaken: true, lanternTaken: true, lanternLit: true, fishTaken: true, gullGone: true, ironKeyTaken: true, oilCanTaken: true, valvesSolved: true, wickCrateOpen: true, wickTaken: true, lampDoorOpen: true, star_study: true, star_kitchen: true, note_study: true, note_kitchen: true, note_cellar: true, visited_study: true, visited_kitchen: true, visited_cellar: true, visited_watch: true, clue_clock: true, clue_logbook: true, clue_painting: true, clue_gull: true, clue_chalk: true });
       S.petCount = 3;
       G.say('The keeper’s map: every room’s work ticked off, stars found or still glinting — and Miso pads straight to any room she has opened.');
       S.modal = 'map';
@@ -1035,23 +1199,25 @@
       () => { for (let i = 0; i < 5; i++) G.petMiso(); },
       () => G.act('logbook'), () => { G.S.modal = null; },
       () => G.act('drawer'), () => { G.codeDigit('7'); G.codeDigit('4'); G.codeDigit('2'); },
-      () => G.act('drawer'), () => G.act('fireplace'), () => G.act('rug'), () => G.act('rug'),
+      () => G.act('drawer'), () => G.act('fireplace'), () => G.act('note_study'),
+      () => G.act('rug'), () => G.act('rug'),
       () => G.act('bookcase'),
       () => { G.bookPress('teal'); G.bookPress('amber'); G.bookPress('crimson'); G.bookPress('violet'); },
       () => G.act('bookcase'), () => G.act('toKitchen'),
+      () => G.act('note_kitchen'),
       () => G.act('fish'), () => G.act('oilcan'), () => G.act('lantern'), () => G.act('gull'),
-      () => G.act('hatch'),
+      () => G.act('hatch'), () => G.act('note_cellar'),
       () => G.act('valves'),
       () => { G.valvePress('sea'); G.valvePress('sun'); G.valvePress('rose'); },
       () => G.act('barrel'), () => G.act('wickcrate'), () => G.act('wickcrate'),
       () => G.act('toKitchenUp'), () => G.act('toStudy'),
       () => G.act('star_study'),
-      () => G.act('lampdoor'), () => G.act('lampdoor'),
+      () => G.act('lampdoor'), () => G.act('lampdoor'), () => G.act('note_watch'),
       () => G.act('signalchart'), () => G.act('flaglocker'),
       () => { G.flagPress('wave'); G.flagPress('moon'); G.flagPress('star'); },
       () => G.act('flaglocker'), () => G.act('winch'), () => G.act('winch'),
       () => { G.toggleWeight(3); G.toggleWeight(5); G.pullWinch(); },
-      () => G.act('ironhatch'),
+      () => G.act('ironhatch'), () => G.act('note_lamp'),
       () => G.act('lens'), () => G.act('lens'),
       () => { for (let r = 0; r < 3; r++) while (G.S.lens[r] !== 0) G.lensRing(r); },
       () => { G.S.modal = null; },
@@ -1066,7 +1232,7 @@
     return {
       lampLit: !!G.S.flags.lampLit, signalDone: !!G.S.flags.signalDone,
       room: G.S.room, inv: G.S.inv.slice(),
-      stars: G.starsFound(), clues: G.cluesFound(),
+      stars: G.starsFound(), clues: G.cluesFound(), notes: G.notesFound(),
       achievements: G.achievementsEarned().map(a => a.id),
       dialog: G.S.dialog
     };
