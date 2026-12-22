@@ -7,8 +7,22 @@
   const c = cv.getContext('2d');
   const G = window.LS.game, ART = window.LS.art, AU = window.LS.audio;
   const W = 1280, H = 720;
-  let mouse = { x: -99, y: -99 }, hoverId = null, buttons = [], lastHoverSnd = 0;
+  let mouse = { x: -99, y: -99 }, hoverId = null, buttons = [], lastHoverSnd = 0, lastFrameAt = 0;
   const t0 = performance.now();
+  // Accessibility settings live outside the save (they are the player's,
+  // not Miso's night) and survive restarts. Reduced motion also honours
+  // the OS preference the first time.
+  const SETTINGS_KEY = 'miso-lighthouse-settings-v1';
+  const settings = { bigText: false, contrast: false, reducedMotion: false };
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) Object.assign(settings, JSON.parse(raw));
+    else if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) settings.reducedMotion = true;
+  } catch (e) { /* private mode: defaults are fine */ }
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* ignore */ }
+  }
+  function fs(base) { return settings.bigText ? Math.round(base * 1.24 * 10) / 10 : base; }
 
   function rr(x, y, w, h, r) { ART.rr(c, x, y, w, h, r); }
   function text(str, x, y, font, color, align) {
@@ -29,7 +43,7 @@
   function panel(x, y, w, h, fill) {
     c.save();
     c.shadowColor = 'rgba(0,0,0,0.55)'; c.shadowBlur = 26; c.shadowOffsetY = 8;
-    c.fillStyle = fill || 'rgba(24,20,30,0.94)'; rr(x, y, w, h, 16); c.fill();
+    c.fillStyle = fill || (settings.contrast ? 'rgba(5,5,10,0.98)' : 'rgba(24,20,30,0.94)'); rr(x, y, w, h, 16); c.fill();
     c.restore();
     c.strokeStyle = 'rgba(242,193,78,0.55)'; c.lineWidth = 2; rr(x, y, w, h, 16); c.stroke();
     c.strokeStyle = 'rgba(255,240,210,0.14)'; c.lineWidth = 1; rr(x + 6, y + 6, w - 12, h - 12, 12); c.stroke();
@@ -47,8 +61,8 @@
     c.fillStyle = g; rr(x, y, w, h, 11); c.fill();
     c.strokeStyle = opts.primary ? 'rgba(120,74,10,0.8)' : 'rgba(242,193,78,0.45)';
     c.lineWidth = 1.6; rr(x, y, w, h, 11); c.stroke();
-    text(label, x + w / 2, y + h / 2 + (opts.fontSize ? opts.fontSize * 0.36 : 6),
-      '600 ' + (opts.fontSize || 17) + 'px Georgia, serif',
+    text(label, x + w / 2, y + h / 2 + (opts.fontSize ? fs(opts.fontSize) * 0.36 : 6),
+      '600 ' + fs(opts.fontSize || 17) + 'px Georgia, serif',
       opts.primary ? '#3a2606' : '#f3e8cf', 'center');
     c.restore();
     if (!opts.disabled) buttons.push({ x, y, w, h, fn });
@@ -150,10 +164,12 @@
     } else {
       button(545, 548, 190, 52, '▶  Begin the night', () => { AU.unlock(); G.newGame(); AU.meow(); }, { primary: true, fontSize: 16, disabled: behindModal });
     }
-    button(575, 614, 130, 40, 'How to play', () => { AU.unlock(); S.modal = 'help'; S.modalFrom = 'title'; }, { fontSize: 15, disabled: behindModal });
-    text('Mouse or touch · keys 1–9 items · H hint · ←/→ rooms · M mute · progress auto-saves',
+    button(500, 614, 130, 40, 'How to play', () => { AU.unlock(); S.modal = 'help'; S.modalFrom = 'title'; }, { fontSize: 15, disabled: behindModal });
+    button(650, 614, 130, 40, '⚙ Access', () => { AU.unlock(); S.modal = 'settings'; }, { fontSize: 15, disabled: behindModal });
+    text('Mouse or touch · keys 1–9 items · H hint · J clue journal · ←/→ rooms · M mute · progress auto-saves',
       640, 692, '14.5px Georgia, serif', 'rgba(201,212,238,0.85)', 'center');
     if (S.modal === 'help') drawHelp();
+    else if (S.modal === 'settings') drawSettings();
   }
 
   function drawWin(t) {
@@ -177,16 +193,19 @@
     const r = G.rating();
     text('Grade ' + r.grade, 710, 206, '700 68px Georgia, serif', '#f2c14e', 'center');
     text(r.title, 710, 244, 'italic 24px Georgia, serif', '#fdf3d8', 'center');
-    wrap('The beam turns over the storm, the mail ship answers with her bell and slides safe into the harbour channel. Somewhere below, a bed is still warm. Miso has earned every minute of it.',
+    wrap(S.flags.signalDone
+      ? 'Short, short, long — and the mail ship answered, bell and horn and green lamp, sliding safe into the harbour channel. Somewhere below, a bed is still warm. Miso has earned every minute of it.'
+      : 'The beam turns over the storm and the mail ship slides safe into the harbour channel. Somewhere below, a bed is still warm. Miso has earned every minute of it.',
       710, 280, 490, 23, '16px Georgia, serif', '#e6ecfa', 'center');
     const stats = [
       ['Time', fmtTime(G.elapsedMs())],
       ['Hints used', String(S.hintsUsed)],
-      ['Moves', String(S.moves)],
-      ['Brass stars', G.starsFound() + ' / 5']
+      ['Brass stars', G.starsFound() + ' / 5'],
+      ['Clues kept', G.cluesFound() + ' / ' + G.CLUES.length],
+      ['Ship answered', S.flags.signalDone ? '· · — ✓' : '—']
     ];
     stats.forEach((s, i) => {
-      const x = 505 + i * 137;
+      const x = 490 + i * 110;
       text(s[1], x, 386, '700 28px Georgia, serif', '#fdf3d8', 'center');
       text(s[0], x, 408, '13px Georgia, serif', '#9fb0d8', 'center');
     });
@@ -195,16 +214,17 @@
     text('Achievements  ' + earned.length + ' / ' + G.ACHIEVEMENTS.length, 710, 444,
       '600 14.5px Georgia, serif', '#c9d4ee', 'center');
     G.ACHIEVEMENTS.forEach((a, i) => {
-      const x = 482 + i * 57, got = !!S.flags[a.id];
+      const spacing = 52, x = 710 - (G.ACHIEVEMENTS.length - 1) * spacing / 2 + i * spacing;
+      const got = !!S.flags[a.id];
       c.save();
       if (!got) c.globalAlpha = 0.28;
       c.fillStyle = got ? 'rgba(242,193,78,0.2)' : 'rgba(255,240,210,0.06)';
-      rr(x - 24, 456, 48, 40, 10); c.fill();
+      rr(x - 22, 456, 44, 40, 10); c.fill();
       c.strokeStyle = got ? 'rgba(242,193,78,0.75)' : 'rgba(201,212,238,0.4)';
-      c.lineWidth = 1.6; rr(x - 24, 456, 48, 40, 10); c.stroke();
-      text(a.icon, x, 485, '21px Georgia, serif', '#fdf3d8', 'center');
+      c.lineWidth = 1.6; rr(x - 22, 456, 44, 40, 10); c.stroke();
+      text(a.icon, x, 485, '20px Georgia, serif', '#fdf3d8', 'center');
       c.restore();
-      if (mouse.x >= x - 24 && mouse.x <= x + 24 && mouse.y >= 456 && mouse.y <= 496) {
+      if (mouse.x >= x - 22 && mouse.x <= x + 22 && mouse.y >= 456 && mouse.y <= 496) {
         text((got ? '✓ ' : '· ') + a.title, 710, 516, 'italic 14.5px Georgia, serif', '#f2c14e', 'center');
       }
     });
@@ -213,23 +233,26 @@
   }
 
   function drawHelp() {
-    panel(340, 120, 600, 470);
-    text('How to play', 640, 178, '700 34px Georgia, serif', '#fdf3d8', 'center');
+    c.fillStyle = 'rgba(6,8,18,0.72)'; c.fillRect(0, 0, W, H);
+    panel(320, 56, 640, 528);
+    text('How to play', 640, 112, '700 34px Georgia, serif', '#fdf3d8', 'center');
     const lines = [
       '•  Click (or tap) glowing hotspots to look, take, open and use. Miso pads over to whatever you click.',
-      '•  Items collect in the tray below. Click an item to select & read about it; click it again to use it on the spot, or click a hotspot to use it there. Most things also work with a plain click when you carry the right item.',
-      '•  Every puzzle’s clue lives in the rooms: read the logbook, study the painting, mind the chalk, read the signal chart. Nothing needs guessing.',
-      '•  Five little brass stars glint, one in each room, for the cat who looks — and nine achievements mark the night’s best moments. Both are shown on the victory screen; stars even sweeten your grade.',
-      '•  Stuck? Press H (or the Hint button) — hints come in three tiers, from a nudge to the plain answer. The objective line under the top bar always says what “now” is.',
-      '•  Keys: 1–9 select item · H hint · ←/→ move between rooms · Esc close · M mute.',
-      '•  Progress auto-saves in your browser. Relight the lamp before the ship finds the rocks — the clock is only for your grade, Miso never truly runs out of night.'
+      '•  Items collect in the tray below: click to select & read, click again to use on the spot, or click a hotspot to use it there. Carrying the right item and clicking the right place also just works.',
+      '•  Every clue lives in the rooms — logbook, painting, chalk, signal chart — and every clue Miso reads is kept in her journal (J / Clues button). Nothing needs guessing.',
+      '•  Five brass stars glint, one per room, and eleven achievements mark the night — the last two for keeping every clue and answering the ship in light. Stars and the signal sweeten your grade.',
+      '•  Stuck? H (or Hint) gives three tiers, nudge to plain answer. The objective line always says what “now” is.',
+      '•  When the lamp burns, the night is not quite over: flash the signal shutter short, short, long and answer the mail ship. (Or let the beam speak; she still comes home.)',
+      '•  Keys: 1–9 item · H hint · J journal · ←/→ rooms · Esc close · M mute. ⚙ Access sets big text, high contrast, reduced motion.',
+      '•  Progress auto-saves. The clock is only for your grade — Miso never truly runs out of night.'
     ];
-    let y = 214;
-    lines.forEach(l => { y = wrap(l, 386, y, 508, 20, '15px Georgia, serif', '#e6ecfa') + 24; });
-    button(565, 522, 150, 42, 'Close', () => { G.S.modal = null; }, { primary: true });
+    let y = 148;
+    lines.forEach(l => { y = wrap(l, 366, y, 548, 19, fs(14.5) + 'px Georgia, serif', '#e6ecfa') + 17; });
+    button(565, 524, 150, 42, 'Close', () => { G.S.modal = null; }, { primary: true });
   }
 
   function drawLogbook() {
+    c.fillStyle = 'rgba(6,8,18,0.66)'; c.fillRect(0, 0, W, H);
     panel(330, 64, 620, 552);
     text('Keeper’s Logbook', 640, 118, '700 34px Georgia, serif', '#fdf3d8', 'center');
     text('— last entries, in a careful hand —', 640, 146, 'italic 16px Georgia, serif', '#9fb0d8', 'center');
@@ -457,6 +480,109 @@
     button(d.tier < 3 ? 650 : 565, 420, 150, 44, 'Back to it', () => { S.modal = null; }, { primary: true, fontSize: 15 });
   }
 
+  // Count wrapped lines without drawing, so big-text cards can shrink
+  // their body font until the clue fits inside the card.
+  function wrapLines(str, maxW, font) {
+    c.font = font;
+    let n = 1, line = '';
+    for (const w of String(str).split(/\s+/)) {
+      const test = line ? line + ' ' + w : w;
+      if (c.measureText(test).width > maxW && line) { n++; line = w; }
+      else line = test;
+    }
+    return n;
+  }
+  function drawJournal() {
+    // Big text gets a taller, wider panel and taller cards: at ×1.24 the
+    // longest clues wrap to three lines, which the normal 74px card with
+    // a fixed 17px line height could not hold.
+    const big = settings.bigText;
+    c.fillStyle = 'rgba(6,8,18,0.66)'; c.fillRect(0, 0, W, H);
+    if (big) panel(150, 20, 980, 572); else panel(190, 56, 900, 512);
+    text('📓  Miso’s Clue Journal', 640, big ? 64 : 108, '700 32px Georgia, serif', '#fdf3d8', 'center');
+    text('Every clue she has actually read, kept safe — ' + G.cluesFound() + ' of ' + G.CLUES.length +
+      '. The rest are still out there in the rooms.',
+      640, big ? 94 : 138, 'italic ' + fs(15) + 'px Georgia, serif', '#c9d4ee', 'center');
+    const cardW = big ? 448 : 420, cardH = big ? 100 : 74;
+    G.CLUES.forEach((clue, i) => {
+      const x = (big ? 182 : 222) + (i % 2) * (cardW + 20);
+      const y = (big ? 112 : 156) + Math.floor(i / 2) * (cardH + (big ? 6 : 10));
+      const found = G.clueFound(clue);
+      const body = found ? clue.text : 'Something ' + clue.room + ' is waiting to be read…';
+      const textW = cardW - 72;
+      let bodySize = fs(13.5);
+      while (wrapLines(body, textW, bodySize + 'px Georgia, serif') > 3 && bodySize > 14) bodySize -= 0.7;
+      c.save();
+      if (!found) c.globalAlpha = 0.62;
+      c.fillStyle = found ? 'rgba(242,193,78,0.10)' : 'rgba(255,240,210,0.04)';
+      rr(x, y, cardW, cardH, 12); c.fill();
+      c.strokeStyle = found ? 'rgba(242,193,78,0.65)' : 'rgba(201,212,238,0.35)';
+      c.lineWidth = found ? 1.8 : 1.2; rr(x, y, cardW, cardH, 12); c.stroke();
+      text(found ? clue.icon : '？', x + 30, y + (big ? 58 : 46), '26px Georgia, serif', '#fdf3d8', 'center');
+      text(found ? clue.title : 'Not yet found', x + 58, y + (big ? 30 : 28),
+        '700 ' + fs(16) + 'px Georgia, serif', found ? '#f2c14e' : '#9fb0d8');
+      wrap(body, x + 58, y + (big ? 52 : 50), textW, big ? bodySize * 1.26 : 17,
+        bodySize + 'px Georgia, serif', found ? '#e6ecfa' : '#8fa0c4');
+      c.restore();
+    });
+    button(565, big ? 544 : 506, 150, 42, 'Close  (J)', () => { G.S.modal = null; AU.page(); }, { primary: true });
+  }
+  function drawSignal(t) {
+    const S = G.S;
+    c.fillStyle = 'rgba(6,8,18,0.45)'; c.fillRect(0, 0, W, 600);
+    panel(360, 84, 560, 452);
+    text('🔦  Answer in Light', 640, 140, '700 32px Georgia, serif', '#fdf3d8', 'center');
+    wrap('The lamp burns. Out on the water the mail ship blinks her lamp, waiting for the harbour’s answer — the chart’s smallest print: short, short, long. “We see you, come home.”',
+      640, 168, 470, 22, 'italic ' + fs(15.5) + 'px Georgia, serif', '#c9d4ee', 'center');
+    // the pattern, and how much of it Miso has flashed so far
+    const labels = ['SHORT', 'SHORT', 'LONG'];
+    labels.forEach((lab, i) => {
+      const x = 500 + i * 140, done = S.signalSeq.length > i;
+      const isNext = S.signalSeq.length === i;
+      c.save();
+      if (done || isNext) ART.glow(c, x, 282, 74, 'rgba(255,214,130,0.9)', done ? 0.75 : 0.34 + Math.sin(t * 4) * 0.12);
+      c.fillStyle = done ? '#f2c14e' : 'rgba(255,240,210,0.10)';
+      if (lab === 'SHORT') { c.beginPath(); c.arc(x, 282, 17, 0, 7); c.fill(); }
+      else { rr(x - 42, 268, 84, 28, 14); c.fill(); }
+      c.strokeStyle = done ? '#ffe9a8' : 'rgba(242,193,78,0.6)'; c.lineWidth = 2;
+      if (lab === 'SHORT') { c.beginPath(); c.arc(x, 282, 17, 0, 7); c.stroke(); }
+      else { rr(x - 42, 268, 84, 28, 14); c.stroke(); }
+      text((done ? '✓ ' : '') + lab, x, 332, '700 ' + fs(15) + 'px Georgia, serif',
+        done ? '#f2c14e' : (isNext ? '#fdf3d8' : '#9fb0d8'), 'center');
+      c.restore();
+    });
+    text(S.signalSeq.length ? 'Flashed: ' + S.signalSeq.join(' · ') + ' — she is listening…' :
+      'Work the shutter lever, keeper-cat. Keys: S = short · L = long.',
+      640, 366, 'italic ' + fs(15) + 'px Georgia, serif', '#e6ecfa', 'center');
+    button(420, 392, 200, 56, '●  Short flash', () => G.signalPress('short'), { fontSize: 17 });
+    button(660, 392, 200, 56, '▬  Long flash', () => G.signalPress('long'), { primary: true, fontSize: 17 });
+    button(495, 466, 290, 40, 'Let the beam speak for itself', () => G.skipSignal(), { fontSize: 14 });
+    button(852, 98, 46, 40, '✕', () => { G.S.modal = null; AU.click(); }, { fontSize: 17 });
+  }
+  function drawSettings() {
+    // Full-screen dim first: on the title screen the disabled buttons
+    // below the panel otherwise peek out half-lit under its lower edge.
+    c.fillStyle = 'rgba(6,8,18,0.72)'; c.fillRect(0, 0, W, H);
+    panel(390, 110, 500, 420);
+    text('⚙  Accessibility', 640, 168, '700 32px Georgia, serif', '#fdf3d8', 'center');
+    text('Kept on this device, across nights and restarts.', 640, 196,
+      'italic ' + fs(14.5) + 'px Georgia, serif', '#9fb0d8', 'center');
+    const rows = [
+      ['bigText', 'Big text', 'Larger dialog, journal, labels and buttons'],
+      ['contrast', 'High contrast', 'Darker panels, brighter outlines'],
+      ['reducedMotion', 'Reduced motion', 'Freezes the painted scene — storm and all']
+    ];
+    rows.forEach((row, i) => {
+      const y = 224 + i * 82, on = settings[row[0]];
+      text(row[1], 446, y + 26, '700 ' + fs(18) + 'px Georgia, serif', '#fdf3d8');
+      text(row[2], 446, y + 50, fs(13.5) + 'px Georgia, serif', '#9fb0d8');
+      button(742, y, 104, 44, on ? '✓ On' : 'Off', () => {
+        settings[row[0]] = !settings[row[0]]; saveSettings(); AU.click();
+      }, { primary: on, fontSize: 16 });
+    });
+    button(565, 470, 150, 42, 'Close', () => { G.S.modal = null; AU.click(); }, { primary: true });
+  }
+
   // Sparkle bursts where a puzzle just gave way (game.js queues them).
   function drawBursts() {
     const S = G.S, now = performance.now();
@@ -530,7 +656,8 @@
         const h = hs.find(x => x.id === hoverId);
         const pulse = 0.55 + Math.sin(t * 5) * 0.25;
         c.save();
-        c.strokeStyle = 'rgba(242,193,78,' + pulse + ')'; c.lineWidth = 2.6;
+        c.strokeStyle = settings.contrast ? '#ffe600' : 'rgba(242,193,78,' + pulse + ')';
+        c.lineWidth = settings.contrast ? 4 : 2.6;
         c.setLineDash([9, 7]); c.lineDashOffset = -t * 26;
         rr(h.x + 3, h.y + 3, h.w - 6, h.h - 6, 12); c.stroke();
         c.setLineDash([]);
@@ -549,15 +676,9 @@
     }
     drawTopBar(t);
     drawDialogAndTray(t);
-    if (S.modal === 'code') drawCode();
-    else if (S.modal === 'books') drawBooks();
-    else if (S.modal === 'valves') drawValves();
-    else if (S.modal === 'flags') drawFlags(t);
-    else if (S.modal === 'weights') drawWeights();
-    else if (S.modal === 'lens') drawLens(t);
-    else if (S.modal === 'logbook') drawLogbook();
-    else if (S.modal === 'hint') drawHint();
-    else if (S.modal === 'help') drawHelp();
+    // Toasts draw under any modal (and their clock pauses while one is
+    // open — see frame()), so a clue toast never covers the journal's
+    // title; it resumes, still readable, once the modal closes.
     G.tickToast();
     if (S.toast && performance.now() < S.toastUntil) {
       // toast slides gently in, holds, and fades
@@ -572,8 +693,20 @@
       text('✦ ' + S.toast, 640, ty + 24, '600 16.5px Georgia, serif', '#fdf3d8', 'center');
       c.restore();
     }
+    if (S.modal === 'code') drawCode();
+    else if (S.modal === 'books') drawBooks();
+    else if (S.modal === 'valves') drawValves();
+    else if (S.modal === 'flags') drawFlags(t);
+    else if (S.modal === 'weights') drawWeights();
+    else if (S.modal === 'lens') drawLens(t);
+    else if (S.modal === 'logbook') drawLogbook();
+    else if (S.modal === 'hint') drawHint();
+    else if (S.modal === 'help') drawHelp();
+    else if (S.modal === 'journal') drawJournal();
+    else if (S.modal === 'signal') drawSignal(t);
+    else if (S.modal === 'settings') drawSettings();
     // room-transition fade: the storm blinks, and Miso is elsewhere
-    if (S.fadeT0) {
+    if (S.fadeT0 && !settings.reducedMotion) {
       const fp = (performance.now() - S.fadeT0) / 480;
       if (fp < 1) {
         c.fillStyle = 'rgba(5,7,16,' + (0.88 * (1 - fp)) + ')';
@@ -589,27 +722,34 @@
     c.fillStyle = g; c.fillRect(0, 0, W, 52);
     c.fillStyle = 'rgba(242,193,78,0.5)'; c.fillRect(0, 52, W, 1.6);
     text('✦ ' + G.ROOM_NAMES[S.room], 20, 34, '700 20px Georgia, serif', '#fdf3d8');
-    // objective, centred, trimmed to fit — capped well short of the
-    // star counter at x=884 so the two never crowd each other
-    c.font = 'italic 15.5px Georgia, serif';
-    let obj = G.objective();
-    while (c.measureText(obj).width > 410 && obj.length > 10) obj = obj.slice(0, -2);
+    // objective, centred in the free span between the room name (ends
+    // ~x=212) and the star counter (starts ~x=770): 540px wide, which
+    // holds every objective even at big-text size; shrink the font a
+    // little before ever truncating, so big-text players read it whole
+    let obj = G.objective(), objSize = fs(15.5);
+    c.font = 'italic ' + objSize + 'px Georgia, serif';
+    while (c.measureText(obj).width > 540 && objSize > 12.5) {
+      objSize -= 0.6; c.font = 'italic ' + objSize + 'px Georgia, serif';
+    }
+    while (c.measureText(obj).width > 540 && obj.length > 10) obj = obj.slice(0, -2);
     if (obj !== G.objective()) obj += '…';
-    text(obj, 640, 30, 'italic 15.5px Georgia, serif', '#c9d4ee', 'center');
+    text(obj, 488, 30, 'italic ' + objSize + 'px Georgia, serif', settings.contrast ? '#ffffff' : '#c9d4ee', 'center');
     // progress pips: one per stage of the night, filled as Miso advances
     const total = G.stageCount, cur = S.flags.lampLit ? total : G.stageIndex;
     for (let i = 0; i < total; i++) {
-      const px = 640 - (total - 1) * 9 + i * 18;
+      const px = 488 - (total - 1) * 9 + i * 18;
       c.fillStyle = i < cur ? '#f2c14e' : (i === cur ? 'rgba(255,233,168,0.95)' : 'rgba(201,212,238,0.32)');
       c.beginPath(); c.arc(px, 44, i === cur ? 3.6 : 2.7, 0, 7); c.fill();
     }
-    text('✦ ' + G.starsFound() + '/5', 884, 34, '600 16px Georgia, serif', '#f2c14e', 'center');
-    text('⏱ ' + fmtTime(G.elapsedMs()), 952, 34, '600 18px Georgia, serif', '#f2c14e', 'center');
+    text('✦ ' + G.starsFound() + '/5', 796, 34, '600 16px Georgia, serif', '#f2c14e', 'center');
+    text('⏱ ' + fmtTime(G.elapsedMs()), 862, 34, '600 18px Georgia, serif', '#f2c14e', 'center');
     // While a puzzle modal is open the top bar steps aside (Sound stays
     // live): Hint/Help must not yank the modal away mid-puzzle.
-    button(1004, 8, 82, 36, '💡 Hint', () => { S.modalData = G.nextHint(); S.modal = 'hint'; AU.click(); }, { fontSize: 14.5, disabled: !!S.modal });
-    button(1094, 8, 82, 36, AU.muted ? '🔇 Muted' : '🔊 Sound', () => { AU.unlock(); AU.toggleMute(); }, { fontSize: 14.5 });
-    button(1184, 8, 82, 36, '? Help', () => { S.modal = 'help'; AU.click(); }, { fontSize: 14.5, disabled: !!S.modal });
+    button(912, 8, 86, 36, '📓 Clues ' + G.cluesFound() + '/' + G.CLUES.length,
+      () => { S.modal = 'journal'; AU.page(); }, { fontSize: 13.5, disabled: !!S.modal });
+    button(1004, 8, 78, 36, '💡 Hint', () => { S.modalData = G.nextHint(); S.modal = 'hint'; AU.click(); }, { fontSize: 14.5, disabled: !!S.modal });
+    button(1088, 8, 86, 36, AU.muted ? '🔇 Muted' : '🔊 Sound', () => { AU.unlock(); AU.toggleMute(); }, { fontSize: 14.5 });
+    button(1180, 8, 86, 36, '? Help', () => { S.modal = 'help'; AU.click(); }, { fontSize: 14.5, disabled: !!S.modal });
   }
 
   function drawDialogAndTray(t) {
@@ -620,9 +760,9 @@
     c.fillStyle = g; c.fillRect(0, 600, W, 64);
     c.fillStyle = 'rgba(242,193,78,0.55)'; c.fillRect(0, 600, W, 1.6);
     text('MISO', 22, 622, '700 13px Georgia, serif', '#f2c14e');
-    const long = S.dialog.length > 185;
-    wrap(S.dialog, 22, long ? 640 : 646, 1220, long ? 17 : 19,
-      (long ? '13.5px' : '16px') + ' Georgia, serif', '#f3ecd9');
+    const long = S.dialog.length > (settings.bigText ? 140 : 185);
+    wrap(S.dialog, 22, long ? 640 : 646, 1220, long ? fs(17) : fs(19),
+      fs(long ? 13.5 : 16) + 'px Georgia, serif', settings.contrast ? '#ffffff' : '#f3ecd9');
     // inventory tray
     c.fillStyle = '#14111f'; c.fillRect(0, 664, W, 56);
     c.fillStyle = 'rgba(242,193,78,0.35)'; c.fillRect(0, 664, W, 1.4);
@@ -645,7 +785,8 @@
       text(String(i + 1), x + 98, y + 15, '11px Georgia, serif', 'rgba(201,212,238,0.7)', 'center');
       buttons.push({ x, y, w: 108, h: 48, fn: () => { if (!S.modal) G.useItem(id); } });
     });
-    // restart, far right
+    // accessibility + restart, far right
+    button(1032, 672, 112, 40, '⚙ Access', () => { S.modal = 'settings'; AU.click(); }, { fontSize: 14, disabled: !!S.modal });
     button(1152, 672, 112, 40, '↻ Restart', () => { if (confirm('Start the night over? Miso will forget everything (the ship will not mind).')) G.newGame(); }, { fontSize: 14, disabled: !!S.modal });
   }
 
@@ -703,6 +844,11 @@
     if (S.screen !== 'play') return;
     if (S.modal === 'code' && /^[0-9]$/.test(ev.key)) { G.codeDigit(ev.key); return; }
     if (S.modal === 'code' && ev.key === 'Backspace') { ev.preventDefault(); G.codeBackspace(); return; }
+    if (S.modal === 'signal' && (ev.key === 's' || ev.key === 'S' || ev.key === '.')) { G.signalPress('short'); return; }
+    if (S.modal === 'signal' && (ev.key === 'l' || ev.key === 'L' || ev.key === '-')) { G.signalPress('long'); return; }
+    if ((ev.key === 'j' || ev.key === 'J') && (!S.modal || S.modal === 'journal')) {
+      S.modal = S.modal === 'journal' ? null : 'journal'; AU.page(); return;
+    }
     if (S.modal) return;
     if (ev.key === 'h' || ev.key === 'H') { S.modalData = G.nextHint(); S.modal = 'hint'; return; }
     if (/^[1-9]$/.test(ev.key)) {
@@ -741,16 +887,20 @@
       S.room = 'watch'; S.catX = S.catTargetX = 512;
       S.inv = ['matches', 'cloth', 'crank', 'lantern_lit', 'oilcan_full', 'wick'];
       S.weights = [3];
-      Object.assign(S.flags, { drawerOpen: true, matchesTaken: true, bookcaseOpen: true, crankTaken: true, lanternTaken: true, lanternLit: true, fishTaken: true, gullGone: true, ironKeyTaken: true, oilCanTaken: true, valvesSolved: true, wickCrateOpen: true, wickTaken: true, lampDoorOpen: true, star_study: true, star_kitchen: true });
-      G.say('The watch room, halfway to the light: signal flags in their locker, the home signal on the chart, and an iron hatch that wants exactly eight stone of counterweight.');
+      Object.assign(S.flags, { drawerOpen: true, matchesTaken: true, bookcaseOpen: true, crankTaken: true, lanternTaken: true, lanternLit: true, fishTaken: true, gullGone: true, ironKeyTaken: true, oilCanTaken: true, valvesSolved: true, wickCrateOpen: true, wickTaken: true, lampDoorOpen: true, star_study: true, star_kitchen: true, clue_clock: true, clue_logbook: true, clue_painting: true, clue_gull: true, clue_chalk: true });
+      G.say('Every clue Miso reads is kept in her journal — the clock, the painting, the chalk — so the watch room’s chart is the only wall she still has to read in person.');
+      S.modal = 'journal';
       mouse = { x: 470, y: 300 };
     } else if (shot === '4') {
       S.room = 'lamp'; S.catX = S.catTargetX = 380;
       S.inv = ['matches'];
       S.lens = [0, 0, 0]; S.crankTurns = 3; S.weights = [3, 5];
-      Object.assign(S.flags, { lampDoorOpen: true, signalOpen: true, winchTaken: true, winchIn: true, hatchOpen: true, lensClean: true, lensAligned: true, lampOiled: true, wickIn: true, crankIn: true, crankCharged: true, lampLit: true, star_study: true, star_kitchen: true, star_cellar: true, star_watch: true });
+      Object.assign(S.flags, { lampDoorOpen: true, signalOpen: true, winchTaken: true, winchIn: true, hatchOpen: true, lensClean: true, lensAligned: true, lampOiled: true, wickIn: true, crankIn: true, crankCharged: true, lampLit: true, star_study: true, star_kitchen: true, star_cellar: true, star_watch: true, clue_flash: true, clue_clock: true, clue_logbook: true, clue_painting: true, clue_gull: true, clue_chalk: true, clue_chart: true, clue_plaque: true });
       S.finishedMs = 512000;
-      G.say('The match flares, the wick catches, and the great lens throws a turning beam of gold across the storm. Out on the water, the mail ship answers with her bell.');
+      S.signalSeq = ['short'];
+      S.signalFlashUntil = performance.now() + 60000;
+      G.say('The lamp burns — and out on the water the mail ship blinks her lamp, waiting. Short, short, long: “we see you, come home.” Miso’s paw is on the shutter.');
+      S.modal = 'signal';
       mouse = { x: 640, y: 300 };
     }
   }
@@ -784,20 +934,34 @@
       () => { G.S.modal = null; },
       () => G.act('pedestal'), () => G.act('crankSocket'),
       () => G.act('crankSocket'), () => G.act('crankSocket'), () => G.act('crankSocket'),
-      () => G.act('lens')
+      () => G.act('lens'),
+      // epilogue: a wrong flash first (must reset, not trap), then the answer
+      () => G.signalPress('long'),
+      () => { G.signalPress('short'); G.signalPress('short'); G.signalPress('long'); }
     ];
     steps.forEach(fn => fn());
     return {
-      lampLit: !!G.S.flags.lampLit, room: G.S.room, inv: G.S.inv.slice(),
-      stars: G.starsFound(), achievements: G.achievementsEarned().map(a => a.id),
+      lampLit: !!G.S.flags.lampLit, signalDone: !!G.S.flags.signalDone,
+      room: G.S.room, inv: G.S.inv.slice(),
+      stars: G.starsFound(), clues: G.cluesFound(),
+      achievements: G.achievementsEarned().map(a => a.id),
       dialog: G.S.dialog
     };
   };
 
   function frame(now) {
-    const t = (now - t0) / 1000;
+    // Reduced motion freezes the painted world's clock (rain, mist, beam
+    // sweep, Miso's fidgets); UI timing — toasts, flashes — stays real.
+    const t = settings.reducedMotion ? 12.34 : (now - t0) / 1000;
     buttons = [];
     const S = G.S;
+    // A toast hidden under a modal keeps its remaining time instead of
+    // expiring unseen behind the panel.
+    if (S.modal && S.toast && now < S.toastUntil && lastFrameAt) {
+      S.toastUntil += Math.min(100, now - lastFrameAt);
+    }
+    lastFrameAt = now;
+    S.settings = settings;
     if (S.screen === 'title') drawTitle(t);
     else if (S.screen === 'win') drawWin(t);
     else drawPlay(t);

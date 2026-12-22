@@ -193,6 +193,58 @@
     c.stroke();
     c.restore();
   }
+  // Weather that lives in every room, not just outside the glass: wind
+  // gusts slant the rain past the windows, mist bands drift through the
+  // tower rooms, and the cellar drips. Pure atmosphere — it never covers
+  // a hotspot label, and reduced-motion stills it to a held breath.
+  function stormOverlay(c, S, t) {
+    const calm = S.settings && S.settings.reducedMotion;
+    const gust = calm ? 0.45 : 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 2);
+    c.save();
+    if (S.room === 'cellar') {
+      // drips from the stone ceiling, catching the lantern light
+      const r = rng(211);
+      c.strokeStyle = 'rgba(190,220,255,0.55)'; c.lineWidth = 2; c.lineCap = 'round';
+      for (let i = 0; i < 14; i++) {
+        const dx = 40 + r() * (W - 80), period = 2.6 + r() * 3.4;
+        const p = calm ? 0.4 : ((t + r() * 9) % period) / period;
+        const dy = 26 + p * p * 430;
+        c.globalAlpha = 0.16 + p * 0.5;
+        c.beginPath(); c.moveTo(dx, dy); c.lineTo(dx, dy + 9 + p * 12); c.stroke();
+        if (p > 0.92) { // the splash ring where it lands
+          c.globalAlpha = 0.35 * (1 - p) * 12;
+          c.beginPath(); c.ellipse(dx, 462, 12, 3.4, 0, 0, 7); c.stroke();
+        }
+      }
+      c.globalAlpha = 1;
+    } else {
+      // wind-driven rain slanting across the room's light
+      const r = rng(S.room === 'lamp' ? 223 : 227);
+      const n = S.room === 'lamp' ? 90 : 52;
+      c.strokeStyle = 'rgba(200,222,255,0.5)'; c.lineWidth = 1.5; c.lineCap = 'round';
+      for (let i = 0; i < n; i++) {
+        const speed = 300 + r() * 340;
+        const rx = calm ? r() * W : ((r() * (W + 300) + t * speed * (0.35 + gust)) % (W + 300)) - 150;
+        const ry = calm ? r() * FLOOR : (r() * FLOOR + t * speed) % FLOOR;
+        const slant = 7 + gust * 17, len = 13 + r() * 15;
+        c.globalAlpha = (S.room === 'lamp' ? 0.30 : 0.17) * (0.45 + gust * 0.75);
+        c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx - slant, ry + len); c.stroke();
+      }
+      // mist bands breathing through the tower
+      for (let i = 0; i < 3; i++) {
+        const my = 150 + i * 165 + (calm ? 0 : Math.sin(t * 0.21 + i * 2.2) * 17);
+        const mx = calm ? W / 2 : ((t * (13 + i * 7) + i * 430) % (W + 720)) - 360;
+        const g = c.createRadialGradient(mx, my, 0, mx, my, 390);
+        g.addColorStop(0, 'rgba(205,222,248,' + (0.055 + gust * 0.05) + ')');
+        g.addColorStop(1, 'rgba(205,222,248,0)');
+        c.globalAlpha = 1; c.fillStyle = g;
+        c.save(); c.translate(mx, my); c.scale(1, 0.24); c.translate(-mx, -my);
+        c.fillRect(mx - 390, my - 390, 780, 780); c.restore();
+      }
+      c.globalAlpha = 1;
+    }
+    c.restore();
+  }
   function vignette(c, strength) {
     const g = c.createRadialGradient(W / 2, H / 2 - 40, H * 0.42, W / 2, H / 2, W * 0.72);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,6,14,' + (strength || 0.5) + ')');
@@ -254,12 +306,24 @@
     c.fillStyle = '#35313f';
     rr(c, -30, -12, 17, 13, 6); c.fill(); rr(c, -6, -12, 17, 13, 6); c.fill();
     c.fillStyle = '#efe6d2'; rr(c, -30, -6, 17, 7, 4); c.fill(); rr(c, -6, -6, 17, 7, 4); c.fill();
+    // idle life: every few seconds a paw comes up for a wash, duty or no
+    // duty (main.js freezes t under reduced-motion, so this stills too)
+    const groom = t % 11;
+    if (mood === 'awake' && groom > 8.4 && groom < 10.1) {
+      const lift = Math.sin((groom - 8.4) / 1.7 * Math.PI);
+      const px = -34 + lift * 6, py = -16 - lift * 62 + Math.sin(t * 13) * 3.2 * lift;
+      c.strokeStyle = '#35313f'; c.lineWidth = 13; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-22, -26); c.quadraticCurveTo(px - 8, py + 26, px, py); c.stroke();
+      c.fillStyle = '#efe6d2'; c.beginPath(); c.ellipse(px, py, 9.5, 11, 0.4, 0, 7); c.fill();
+      c.fillStyle = '#d98a94'; c.beginPath(); c.ellipse(px, py + 3, 4.6, 5.6, 0.4, 0, 7); c.fill();
+    }
     // head
     const hy = -102 + breathe;
     c.fillStyle = '#3d3847';
+    const twitch = (t % 6.7) > 6.45 ? Math.sin(t * 46) * 3.4 : 0; // an ear, hearing weather
     c.beginPath(); // ears
     c.moveTo(-30, hy - 14); c.lineTo(-34, hy - 46); c.lineTo(-8, hy - 30); c.closePath();
-    c.moveTo(30, hy - 14); c.lineTo(34, hy - 46); c.lineTo(8, hy - 30); c.closePath(); c.fill();
+    c.moveTo(30, hy - 14); c.lineTo(34 + twitch, hy - 46); c.lineTo(8, hy - 30); c.closePath(); c.fill();
     c.fillStyle = '#d98a94';
     c.beginPath(); c.moveTo(-27, hy - 20); c.lineTo(-29, hy - 38); c.lineTo(-14, hy - 28); c.closePath();
     c.moveTo(27, hy - 20); c.lineTo(29, hy - 38); c.lineTo(14, hy - 28); c.closePath(); c.fill();
@@ -807,6 +871,13 @@
     glow(c, sx - 52, sy - 14, blink ? 44 : 16, 'rgba(255,90,80,0.9)', blink ? 0.85 : 0.4);
     c.fillStyle = '#ff6b5e'; c.beginPath(); c.arc(sx - 52, sy - 14, 5, 0, 7); c.fill();
     c.fillStyle = '#ffd98a'; c.beginPath(); c.arc(sx + 30, sy - 20, 4, 0, 7); c.fill();
+    if (S.flags.signalDone) { // her answering lamp, green for "understood"
+      glow(c, sx + 30, sy - 34, 58, 'rgba(120,255,170,0.9)', 0.75);
+      c.fillStyle = '#7dffb0'; c.beginPath(); c.arc(sx + 30, sy - 34, 5, 0, 7); c.fill();
+    } else if (S.flags.lampLit && S.signalSeq && S.signalSeq.length) {
+      glow(c, sx + 30, sy - 34, 40, 'rgba(255,233,168,0.9)', 0.6);
+      c.fillStyle = '#ffe9a8'; c.beginPath(); c.arc(sx + 30, sy - 34, 4, 0, 7); c.fill();
+    }
     // rain on the dome glass
     c.strokeStyle = 'rgba(200,222,255,0.35)'; c.lineWidth = 1.4;
     const r2 = rng(101);
@@ -836,17 +907,19 @@
     const lx = 640, ly = 296;
     if (S.flags.lampLit) {
       const sweep = Math.sin(t * 0.55);
+      // the signal shutter, mid-flash, throws the beam harder and wider
+      const flashing = S.signalFlashUntil && performance.now() < S.signalFlashUntil;
       c.save(); c.globalCompositeOperation = 'lighter';
       [-1, 1].forEach(sgn => {
         const bx = lx + sgn * (560 + sweep * sgn * 130), by = ly - 66 + sweep * 60 * sgn;
         const g = c.createLinearGradient(lx, ly, bx, by);
-        g.addColorStop(0, 'rgba(255,214,130,0.55)'); g.addColorStop(1, 'rgba(255,214,130,0)');
+        g.addColorStop(0, 'rgba(255,214,130,' + (flashing ? 0.92 : 0.55) + ')'); g.addColorStop(1, 'rgba(255,214,130,0)');
         c.fillStyle = g;
         c.beginPath(); c.moveTo(lx, ly - 26); c.lineTo(bx, by - 92); c.lineTo(bx, by + 92); c.lineTo(lx, ly + 26);
         c.closePath(); c.fill();
       });
       c.restore();
-      glow(c, lx, ly, 340, 'rgba(255,196,92,0.95)', 0.75);
+      glow(c, lx, ly, flashing ? 460 : 340, 'rgba(255,196,92,0.95)', flashing ? 0.95 : 0.75);
     }
     c.save();
     // pedestal
@@ -956,6 +1029,27 @@
     c.beginPath(); c.moveTo(106, 532); c.quadraticCurveTo(146, 514, 182, 524); c.stroke();
     c.fillStyle = '#b23a3a'; c.beginPath(); c.arc(162, 502, 4, 0, 7); c.fill();
     c.restore();
+    // the signal shutter lever, waiting by the glass for the epilogue
+    if (S.flags.lampLit && !S.flags.signalDone) {
+      const flashing = S.signalFlashUntil && performance.now() < S.signalFlashUntil;
+      c.save(); c.translate(1060, 392);
+      glow(c, 0, -30, 120, 'rgba(255,214,130,0.9)', flashing ? 0.75 : 0.34 + Math.sin(t * 2.6) * 0.1);
+      c.fillStyle = '#22242c'; rr(c, -34, 6, 68, 86, 10); c.fill();
+      c.strokeStyle = '#c9a45c'; c.lineWidth = 3; rr(c, -34, 6, 68, 86, 10); c.stroke();
+      c.fillStyle = '#14161e'; c.beginPath(); c.arc(0, 34, 17, 0, 7); c.fill();
+      c.strokeStyle = '#c9a45c'; c.lineWidth = 2.4; c.beginPath(); c.arc(0, 34, 17, 0, 7); c.stroke();
+      c.save(); c.translate(0, 34); c.rotate(flashing ? 0.62 : -0.5 + Math.sin(t * 1.8) * 0.05);
+      c.strokeStyle = '#c8ccd6'; c.lineWidth = 9; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -88); c.stroke();
+      c.fillStyle = '#b23a3a'; c.beginPath(); c.arc(0, -96, 14, 0, 7); c.fill();
+      c.fillStyle = 'rgba(255,240,210,0.5)'; c.beginPath(); c.arc(-4, -101, 4.6, 0, 7); c.fill();
+      c.restore();
+      c.font = '700 13px Georgia, serif'; c.textAlign = 'center'; c.fillStyle = '#e6d3a3';
+      c.fillText('S I G N A L', 0, 80);
+      c.font = 'italic 12.5px Georgia, serif'; c.fillStyle = '#ffe9a8';
+      c.fillText('· · —  answer her', 0, 118);
+      c.restore();
+    }
     if (!S.flags.star_lamp) brassStar(c, 1147, 453, t);
     dust(c, t, 107, 20, true);
     vignette(c, 0.36);
@@ -1297,6 +1391,7 @@
     else if (S.room === 'cellar') cellar(c, S, t);
     else if (S.room === 'watch') watchRoom(c, S, t);
     else lampRoom(c, S, t);
+    stormOverlay(c, S, t);
   }
 
   window.LS = window.LS || {};

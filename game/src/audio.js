@@ -93,6 +93,14 @@
       tone(1046, 0.6, 'triangle', 0.12, null, 0.86);
     },
     star() { [1318, 1568, 2093].forEach((f, i) => tone(f, 0.34, 'sine', 0.09, null, i * 0.07)); },
+    // The signal shutter: a clack, then the beam's bright hum — short
+    // flash, short flash, long held light. The ship answers lower.
+    flash(long) {
+      noise(0.05, 0.14, 2600, 'highpass');
+      tone(1175, long ? 0.85 : 0.28, 'sine', 0.10, 1568);
+      tone(587, long ? 0.85 : 0.28, 'triangle', 0.05);
+    },
+    shipBell() { tone(523, 1.1, 'sine', 0.09); tone(784, 0.8, 'sine', 0.05, null, 0.02); },
     thunder() { noise(2.4, 0.20, 130); noise(1.6, 0.10, 260, 'lowpass', 0.25); },
     bell() { tone(784, 1.4, 'sine', 0.14); tone(1175, 1.1, 'sine', 0.07, null, 0.02); tone(1568, 0.7, 'sine', 0.04, null, 0.03); },
     success() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.5, 'triangle', 0.14, null, i * 0.13)); },

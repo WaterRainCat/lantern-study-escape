@@ -19,6 +19,10 @@ canvas#game {
   box-shadow: 0 24px 70px rgba(0,0,0,.65), 0 0 0 1px rgba(255,214,150,.18), 0 0 90px rgba(255,170,60,.08);
   cursor: pointer; background: #141a2e; touch-action: manipulation;
 }
+/* Keyboard players get a clearly visible focus ring on the stage. */
+canvas#game:focus-visible {
+  outline: 3px solid #f2c14e; outline-offset: 4px;
+}
 #fallback {
   color: #9fb0d8; font-size: 14px; line-height: 1.55; text-align: center;
   margin: 12px auto 0; max-width: 900px;

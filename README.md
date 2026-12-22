@@ -11,7 +11,8 @@ left on duty is **Miso**, the keeper's cat: star on her forehead, red scarf,
 strong opinions about seagulls. Five hand-painted rooms, nine linked
 puzzles, one soaked matchbox — and five little brass stars hidden, one in
 each room, for the cat who looks. Relight the great lamp before the ship
-finds the rocks. Pure static files, no network, no libraries: every room is drawn
+finds the rocks — then work the signal shutter and **answer her in light:
+short, short, long**. Pure static files, no network, no libraries: every room is drawn
 procedurally on a 2D canvas and every sound — rain, thunder, locks, the
 gull, the lamp catching — is synthesised with WebAudio.
 
@@ -34,11 +35,12 @@ gull, the lamp catching — is synthesised with WebAudio.
    by a counterweight basket. Eight stone, the plaque says. Exactly.
 5. **The Lamp Room** — the glass crown of the lighthouse: a sooty Fresnel
    lens with three turning rings, an oil gauge, a wick window, an empty
-   crank socket, and the ship's red light blinking closer.
+   crank socket, the ship's red light blinking closer — and, once the lamp
+   burns, the brass **signal shutter** for the playable epilogue.
 
 ![The kitchen: a seagull with the iron key, regarding Miso the way bankers regard weather](screenshots/2-gull.jpg)
-![The watch room: signal flags, the home-signal chart, fog bell, winch and counterweights under the iron hatch](screenshots/3-watch.jpg)
-![The great lamp relit, beam sweeping the storm as the mail ship answers](screenshots/4-lamp-lit.jpg)
+![Miso's clue journal over the watch room: every clue she has read, kept safe](screenshots/3-watch.jpg)
+![Answer in light: the lamp relit, the shutter mid-signal — short, short, long](screenshots/4-lamp-lit.jpg)
 
 ## How it plays
 
@@ -48,23 +50,40 @@ gull, the lamp catching — is synthesised with WebAudio.
   about it, click it again to use it on the spot, or click a hotspot to use
   it there. Carrying the right item and clicking the right place also just
   works — the game is about deduction, not inventory wrestling.
-- **Every clue lives in the rooms.** The logbook hints rather than answers
-  — the stopped clock, the painting, the chalk, the signal chart and the
-  brass plaque hold the actual solutions. Nothing needs guessing, no dead
-  ends. Solved puzzles celebrate with a shower of sparks; hotspots glint
-  softly so the room itself teaches where to click.
-- **Five brass stars + nine achievements.** One star glints in each room
-  for the cat who looks, and the night's best moments — negotiating with
-  the gull, reading the flags, balancing the counterweight — earn named
-  achievements, shown on the victory screen.
+- **Every clue lives in the rooms — and in the journal.** The logbook
+  hints rather than answers: the stopped clock, the painting, the chalk,
+  the signal chart and the brass plaque hold the actual solutions.
+  Nothing needs guessing, no dead ends. Every clue Miso actually reads is
+  kept in her **clue journal** (`J` or the Clues button, 8 to collect),
+  so no trekking back to re-read a wall. Solved puzzles celebrate with a
+  shower of sparks; hotspots glint softly so the room itself teaches
+  where to click.
+- **A playable epilogue.** Lighting the lamp is not the end: the mail
+  ship blinks her lamp and waits for the harbour's answer. Work the
+  signal shutter — **short, short, long**, "we see you, come home" —
+  watch the beam flash and hear her answer, bell and horn and green
+  lamp. (Or let the steady beam speak for itself; she still comes home,
+  but the achievement and the grade bonus stay unclaimed.)
+- **Five brass stars + eleven achievements.** One star glints in each
+  room for the cat who looks, and the night's best moments — negotiating
+  with the gull, reading the flags, balancing the counterweight, keeping
+  every clue, answering in light — earn named achievements, shown on the
+  victory screen.
 - **Three-tier hints** (`H` or the Hint button): a nudge, then a pointer,
   then the plain answer. The objective line always says what "now" is,
   and progress pips under it track the night stage by stage.
 - **Timer + grade** (S–C) on the victory screen, counting hints against
-  you and brass stars for you — but the night never truly runs out.
+  you and brass stars, kept clues and the answered signal for you — the
+  epilogue itself is off the clock, and the night never truly runs out.
   Progress **auto-saves** in your browser; Continue picks the storm back
-  up where you left it (saves from before the watch room existed are
-  migrated safely).
+  up where you left it (older saves, even one standing in a lit lamp
+  room mid-signal, are migrated safely).
+- **Accessibility** (⚙ Access, title screen or tray): big text, high
+  contrast, and reduced motion (also honours your OS setting) — kept on
+  the device across nights. Reduced motion freezes the painted scene
+  outright — rain, mist, beam sweep, lightning and Miso's idle
+  ear-twitches and paw-washes all hold still; only UI timing such as
+  toasts and the signal flash stays live.
 
 <details>
 <summary>Puzzle chain overview (spoiler-light)</summary>
@@ -77,7 +96,8 @@ room: signal flags raised in the chart's home-signal order to open the
 locker (winch handle inside) → counterweight basket loaded to exactly
 eight stone, winch pulled, iron hatch raised → lens wiped with the cloth
 hidden under the rug → three lens rings aligned → oil, wick, crank wound
-three turns, and one dry match.
+three turns, one dry match — and the shutter's short, short, long to
+bring her home.
 
 </details>
 
@@ -88,6 +108,8 @@ three turns, and one dry match.
 | Mouse / touch | Click hotspots, items, puzzle pieces |
 | `1`–`9` | Select / examine inventory item |
 | `H` | Hint (three tiers) |
+| `J` | Clue journal |
+| `S` / `L` | Short / long flash (signal epilogue) |
 | `←` `→` `↑` `↓` | Move between rooms (study ⇄ kitchen ⇄ cellar, study ⇄ watch ⇄ lamp) |
 | `Esc` | Close puzzle / deselect |
 | `M` | Mute |
@@ -104,9 +126,11 @@ Everything loads from `game/` itself; it plays fully offline.
 ## Layout
 
 - `game/index.html` + `game/src/` — the game, split by job: `art.js`
-  (procedural room painting + Miso), `game.js` (rooms, hotspots, the nine
-  puzzles, stars, achievements, hints, save), `main.js` (screens, dialog,
-  satchel, modals, input), `audio.js` (synthesised WebAudio), `style.css`.
+  (procedural room painting, storm overlay + Miso), `game.js` (rooms,
+  hotspots, the nine puzzles, clue journal, signal epilogue, stars,
+  achievements, hints, save), `main.js` (screens, dialog, satchel,
+  modals, accessibility settings, input), `audio.js` (synthesised
+  WebAudio), `style.css`.
 - `main.ts` — the make.fun hand-in program: copies `game/` and
   `screenshots/` to `/output` and writes `dossier.json` via
   `vendor/makefun-game.ts`.

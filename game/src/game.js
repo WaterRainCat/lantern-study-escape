@@ -15,7 +15,10 @@
 //     the iron hatch to the lamp room rises.
 //  8. Lens notches aligned to the top marker; soot wiped with the rug cloth.
 //  9. Oil + wick + crank wound three turns + a dry match → the lamp relights.
-// Plus five brass stars, one glinting in each room, for cats who look.
+// 10. Epilogue: answer the mail ship with the shutter — short, short, long,
+//     the harbour's "we see you, come home" — for the last achievement.
+// Plus five brass stars, one glinting in each room, and a clue journal
+// (J) that keeps every clue Miso has actually read, for cats who look.
 (function () {
   'use strict';
   const A = () => window.LS.audio;
@@ -44,12 +47,14 @@
       lens: [3, 6, 2],           // notch positions, 0 = pointing up (solved)
       crankTurns: 0,
       weights: [],               // counterweight stones currently in the basket
-      codeEntry: '', bookSeq: [], valveSeq: [], flagSeq: [],
+      codeEntry: '', bookSeq: [], valveSeq: [], flagSeq: [], signalSeq: [],
+      signalFlashUntil: 0,      // performance.now() until the shutter flash fades
+      settings: { bigText: false, contrast: false, reducedMotion: false },
       dialog: '', dialogQueue: [],
       hintsUsed: 0, hintTier: {}, moves: 0,
       startedAt: 0, elapsedBefore: 0, finishedMs: 0,
       catX: 640, catTargetX: 640,
-      modal: null,               // code | books | valves | flags | weights | lens | logbook | hint | help
+      modal: null,               // code | books | valves | flags | weights | lens | logbook | hint | help | journal | signal | settings
       modalData: null,
       toast: '', toastUntil: 0, toastQueue: [],
       bursts: [],                // sparkle celebrations {x, y, t0, color}
@@ -92,8 +97,50 @@
     { id: 'ach_hatch',   icon: '⚖',  title: 'Counterweight Cat' },
     { id: 'ach_lens',    icon: '🔭', title: 'The True Line' },
     { id: 'ach_stars',   icon: '✦',  title: 'Five Brass Stars' },
-    { id: 'ach_lamp',    icon: '🗼', title: 'Keeper of the Light' }
+    { id: 'ach_journal', icon: '📓', title: 'Every Clue Kept' },
+    { id: 'ach_lamp',    icon: '🗼', title: 'Keeper of the Light' },
+    { id: 'ach_signal',  icon: '🔦', title: 'Answer in Light' }
   ];
+  // ---- clue journal ---------------------------------------------------------
+  // Every clue Miso actually reads is kept here (flags clue_*), so a player
+  // who found the painting an hour ago can re-read its order without
+  // trekking back. Progress flags also count as "known" — a save from
+  // before the journal existed opens with the clues it must have used.
+  const CLUES = [
+    { id: 'clue_clock', icon: '🕰', title: 'The stopped clock', room: 'in the study',
+      text: 'The clock stopped at 7:42 — the minute the lamp died. Three brass wheels, three numbers.',
+      known: f => f.drawerOpen },
+    { id: 'clue_logbook', icon: '📖', title: 'The keeper’s logbook', room: 'on the study desk',
+      text: '“Dry the matches, light the lantern, mind the gull.” Every secret in the house is pointed at, none is spelled out.',
+      known: f => f.drawerOpen },
+    { id: 'clue_painting', icon: '🖼', title: 'Four harbour lanterns', room: 'on the study wall',
+      text: 'The painting hangs its lanterns teal → amber → crimson → violet. The bookcase keeps its secret in those colours.',
+      known: f => f.bookcaseOpen },
+    { id: 'clue_gull', icon: '🪶', title: 'Gull economics', room: 'on the kitchen sill',
+      text: 'The gull holds the iron key and wants paying. In fish, obviously. The pantry tin provides.',
+      known: f => f.gullGone },
+    { id: 'clue_chalk', icon: '✏️', title: 'The cellar chalk', room: 'on the cellar wall',
+      text: '“First the sea, then the sun, then the rose.” Teal, amber, crimson — the valves, in that order.',
+      known: f => f.valvesSolved },
+    { id: 'clue_chart', icon: '🚩', title: 'The home signal', room: 'on the watch-room chart',
+      text: 'Wave → moon → star: “harbour, we are coming home.” The flag locker’s latch knows that order.',
+      known: f => f.signalOpen },
+    { id: 'clue_plaque', icon: '⚖', title: 'The brass plaque', room: 'by the iron hatch',
+      text: '“Counterweight: eight stone, no more, no less.” Three and five make eight. The hatch is proud.',
+      known: f => f.hatchOpen },
+    { id: 'clue_flash', icon: '🔦', title: 'Answer in light', room: 'in the signal chart’s small print',
+      text: 'When the lamp burns again, answer the ship with the shutter: short, short, long — “we see you, come home.”',
+      known: f => f.signalDone }
+  ];
+  function clueFound(clue) { return !!(S.flags[clue.id] || clue.known(S.flags)); }
+  function cluesFound() { return CLUES.filter(clueFound).length; }
+  function noteClue(id) {
+    if (S.flags[id]) return;
+    const clue = CLUES.find(x => x.id === id);
+    S.flags[id] = true;
+    if (clue) toast('Clue kept 📓 ' + clue.title + ' (' + cluesFound() + '/' + CLUES.length + ') — press J');
+    if (cluesFound() >= CLUES.length) unlock('ach_journal');
+  }
   const STAR_ROOMS = ['study', 'kitchen', 'cellar', 'watch', 'lamp'];
   function starsFound() { return STAR_ROOMS.filter(r => S.flags['star_' + r]).length; }
   function achievementsEarned() { return ACHIEVEMENTS.filter(a => S.flags[a.id]); }
@@ -206,8 +253,15 @@
     for (let i = 0; i < STAGES.length; i++) if (!STAGES[i].done(S)) return i;
     return STAGES.length - 1;
   }
-  function objective() { return S.flags.lampLit ? 'The lamp is lit. The ship will see the light.' : STAGES[stage()].objective; }
+  function objective() {
+    if (S.flags.signalDone) return 'The ship is safe. The bed is warm. Miso, keeper-cat.';
+    if (S.flags.lampLit) return 'Answer the ship: flash short, short, long.';
+    return STAGES[stage()].objective;
+  }
   function nextHint() {
+    if (S.flags.lampLit && !S.flags.signalDone) {
+      return { tier: 1, text: 'The lamp is lit — now answer her. Click the signal shutter (or the lens, or the ship) and flash short, short, long. The clue journal (J) keeps the chart’s smallest print.' };
+    }
     const i = stage();
     const tier = Math.min(2, S.hintTier[i] || 0);
     S.hintTier[i] = tier + 1;
@@ -280,7 +334,8 @@
       add('star_watch', 598, 470, 46, 46, 'Something glints ✦', () => !f.star_watch);
     } else if (S.room === 'lamp') {
       add('toWatchDown', 8, 250, 66, 190, '← Down to the watch room');
-      add('lens', 452, 104, 376, 344, f.lampLit ? 'The great lamp, lit!' : 'The great lens');
+      add('lens', 452, 104, 376, 344, f.signalDone ? 'The great lamp, lit — the ship is safe' : (f.lampLit ? 'The great lamp, lit! Answer the ship' : 'The great lens'));
+      add('shutter', 972, 282, 176, 196, 'Signal shutter — answer the ship', () => f.lampLit && !f.signalDone);
       add('pedestal', 512, 438, 256, 162, 'Lamp pedestal (oil & wick)');
       add('crankSocket', 848, 452, 120, 140, f.crankCharged ? 'Crank, wound tight' : (f.crankIn ? 'Turn the crank' : 'Empty crank socket'));
       add('telescope', 296, 340, 120, 250, 'Telescope & charts');
@@ -311,14 +366,19 @@
     }
     switch (id) {
       case 'painting':
-        A().click();
+        A().click(); noteClue('clue_painting');
         say('Four harbour lanterns in a row: teal, amber, crimson, violet. “Four lights keep the harbour,” the keeper wrote under it. Miso has stared at this painting for years. Tonight it looks like instructions.');
         break;
       case 'clock':
-        A().click();
+        A().click(); noteClue('clue_clock');
         say('The clock stopped at 7:42 — the minute the lamp died. The pendulum hangs still as a held breath.');
         break;
       case 'window': case 'windowK': case 'ship':
+        if (id === 'ship' && f.lampLit && !f.signalDone) {
+          noteClue('clue_flash'); A().shipBell(); S.modal = 'signal';
+          say('Out on the water the mail ship blinks her lamp, waiting. She knows the harbour’s answer by heart: short, short, long. Miso’s paw finds the shutter lever.');
+          break;
+        }
         A().thunder();
         say('Rain hammers the glass. Out past the rocks, the mail ship’s red light blinks closer. If the lamp stays dark, she will not see the reef in time.');
         break;
@@ -327,7 +387,7 @@
         say('Miso’s bed, still warm. Tempting. But the ship, the storm, the dark lamp… No. Paws up, keeper-cat. Work first, nap after.');
         break;
       case 'logbook':
-        A().page(); S.modal = 'logbook';
+        A().page(); noteClue('clue_logbook'); S.modal = 'logbook';
         break;
       case 'drawer':
         if (!f.drawerOpen) { A().click(); S.codeEntry = ''; S.modal = 'code'; }
@@ -381,8 +441,8 @@
         say('The keeper’s oilskin coat and sou’wester, still smelling of tar, tea and weather. The pockets hold a pencil, a cork, and absolute confidence in his cat. Miso rubs her cheek on the sleeve. For luck.');
         break;
       case 'signalchart':
-        A().page();
-        say('The harbour signal chart, painted in the keeper’s careful hand: three flags in a row — a teal WAVE, an amber MOON, a violet STAR — captioned “the home signal: raise them in this order and the locker knows you”. Below, smaller: “Anchor means stay away. We never signal that.”');
+        A().page(); noteClue('clue_chart'); if (f.lampLit) noteClue('clue_flash');
+        say('The harbour signal chart, painted in the keeper’s careful hand: three flags in a row — a teal WAVE, an amber MOON, a violet STAR — captioned “the home signal: raise them in this order and the locker knows you”. Below, smaller: “Anchor means stay away. We never signal that.” And in the smallest print of all: “When the lamp burns, answer her: short, short, long.”');
         break;
       case 'flaglocker':
         if (f.signalOpen && !f.winchTaken) {
@@ -397,7 +457,7 @@
         say('Miso leans on the fog-bell rope — BONNNNG. The note rolls out over the water, and somewhere in the storm the mail ship answers, faint and grateful. The bell cannot show her the reef, though. Only the lamp can do that.');
         break;
       case 'weightsFloor':
-        A().click();
+        A().click(); noteClue('clue_plaque');
         say('Four iron counterweights on the floorboards, stencilled 2, 3, 4 and 5 stone. The brass plaque by the hatch is specific about the load: “Counterweight: eight stone, no more, no less — the hatch is proud and will not be argued with.”');
         break;
       case 'winch':
@@ -430,6 +490,7 @@
         say('The keeper’s oil can — empty, light, labelled in his careful hand. The cellar barrel can fix that.');
         break;
       case 'gull':
+        noteClue('clue_gull');
         if (has('fish')) {
           remove('fish'); f.gullGone = true; f.ironKeyTaken = true; give('iron_key'); A().gull();
           burst(1028, 300, '#bfe3ff'); unlock('ach_gull');
@@ -464,7 +525,7 @@
         break;
       case 'valves':
         if (f.valvesSolved) { A().valve(); say('Sea, sun, rose — the pipes hum their little song and the tap runs sweet. The keeper’s chalk has done its work.'); }
-        else { A().click(); S.valveSeq = []; S.modal = 'valves'; }
+        else { A().click(); noteClue('clue_chalk'); S.valveSeq = []; S.modal = 'valves'; }
         break;
       case 'barrel':
         if (!f.valvesSolved) { A().error(); say('The tap coughs dust. The three valves above the barrel are shut in some order the keeper chalked on the wall.'); }
@@ -491,8 +552,13 @@
         A().click();
         say('Two tiny eyes blink in the mouse hole. “Not tonight,” Miso thinks, with great restraint. “Tonight we save ships.”');
         break;
+      case 'shutter':
+        noteClue('clue_flash'); A().click(); S.modal = 'signal';
+        say('The signal shutter: a brass lever that blinks the great beam. Short, short, long — “we see you, come home.” The ship is watching for exactly that.');
+        break;
       case 'lens':
-        if (f.lampLit) { A().bell(); say('The great lamp burns, sweeping the storm with light. Out on the water, the mail ship turns safely for the harbour channel.'); }
+        if (f.signalDone) { A().bell(); S.screen = 'win'; }
+        else if (f.lampLit) { noteClue('clue_flash'); A().click(); S.modal = 'signal'; say('The lamp burns — but a steady beam only says “here”. The shutter by the glass can say more: short, short, long. Answer her, keeper-cat.'); }
         else if (!f.lensClean) {
           if (has('cloth')) {
             f.lensClean = true; A().page();
@@ -554,9 +620,54 @@
     burst(640, 296, '#ffe9a8'); burst(430, 210, '#ffd98a'); burst(850, 210, '#fff3c4');
     A().match(); setTimeout(() => A().fanfare(), 420);
     if (A().setRain) A().setRain(0.03);
-    say('The match flares. The wick catches. The great lens gathers the flame and throws it across the storm in a turning beam of gold — and out on the water, the mail ship answers with her bell and turns for home. Miso sits very straight. Keeper-cat. Lamp lit.');
+    say('The match flares. The wick catches. The great lens gathers the flame and throws it across the storm in a turning beam of gold. Out on the water, the mail ship blinks her lamp — waiting for the harbour’s answer. Short, short, long, says the chart’s smallest print. Miso’s paw finds the signal shutter.');
     save();
-    setTimeout(() => { S.screen = 'win'; }, 2600);
+    // The epilogue opens itself once the beam has had its moment; closing
+    // it is fine — the shutter, the lens and the ship all reopen it, and
+    // the save now survives a lit lamp so nobody loses the ending.
+    setTimeout(() => {
+      if (S.screen === 'play' && S.room === 'lamp' && S.flags.lampLit && !S.flags.signalDone && !S.modal) {
+        noteClue('clue_flash'); S.modal = 'signal';
+      }
+    }, 2800);
+  }
+  // ---- epilogue: answer in light ---------------------------------------------
+  const SIGNAL_ORDER = ['short', 'short', 'long'];
+  function signalPress(kind) {
+    if (!S.flags.lampLit || S.flags.signalDone) return;
+    noteClue('clue_flash');
+    S.signalFlashUntil = performance.now() + (kind === 'long' ? 1000 : 380);
+    if (A().flash) A().flash(kind === 'long'); else A().click();
+    S.signalSeq.push(kind);
+    const n = S.signalSeq.length;
+    if (SIGNAL_ORDER[n - 1] !== kind) {
+      A().error(); S.signalSeq = [];
+      say('The beam blinks — and out on the water, nothing answers. Wrong shape. The chart’s smallest print is patient: short, short, long. “We see you, come home.” Again, keeper-cat.');
+      save();
+      return;
+    }
+    if (n === 3) {
+      S.flags.signalDone = true; S.modal = null;
+      unlock('ach_signal');
+      burst(640, 296, '#ffe9a8'); burst(330, 470, '#bfe3ff'); burst(900, 220, '#fff3c4');
+      if (A().shipBell) { A().shipBell(); setTimeout(() => A().shipBell(), 700); }
+      setTimeout(() => A().fanfare(), 500);
+      say('Short… short… loooong. Across the storm the mail ship answers — bell, lamp, and a long grateful blast of her horn — and turns, safe and certain, for the harbour channel. Miso sits very straight in the turning light. Keeper-cat. Lamp lit, ship answered, night kept.');
+      save();
+      setTimeout(() => { if (S.screen === 'play') S.screen = 'win'; }, 3400);
+    } else {
+      if (A().shipBell) A().shipBell();
+      say('The beam blinks ' + kind + ' across the water — and the ship’s lamp blinks back, listening. ' + n + ' of three…');
+      save();
+    }
+  }
+  function skipSignal() {
+    // The beam alone will guide her in; the answer is for honour (and the
+    // achievement, and the grade). Never trap a tired keeper-cat.
+    S.modal = null;
+    say('Miso lets the steady beam speak for itself. It is enough — the ship turns for the channel. (The shutter will keep its secret for another night.)');
+    save();
+    setTimeout(() => { if (S.screen === 'play') S.screen = 'win'; }, 1600);
   }
 
   // ---- modal puzzle inputs -------------------------------------------------------
@@ -703,7 +814,11 @@
     return S.elapsedBefore + (S.startedAt ? Date.now() - S.startedAt : 0);
   }
   function rating() {
-    const mins = elapsedMs() / 60000, score = mins + S.hintsUsed * 1.5 - starsFound() * 0.4;
+    // Answering the ship in light is worth real marks; keeping every clue
+    // is worth a little. The epilogue itself is off the clock.
+    const mins = elapsedMs() / 60000;
+    const score = mins + S.hintsUsed * 1.5 - starsFound() * 0.4
+      - (S.flags.signalDone ? 1.2 : 0) - cluesFound() * 0.05;
     if (score <= 6) return { grade: 'S', title: 'Keeper of the Light' };
     if (score <= 11) return { grade: 'A', title: 'First Mate Miso' };
     if (score <= 18) return { grade: 'B', title: 'Lantern Apprentice' };
@@ -716,6 +831,7 @@
       localStorage.setItem(SAVE_KEY, JSON.stringify({
         room: S.room, inv: S.inv, flags: S.flags, lens: S.lens,
         crankTurns: S.crankTurns, weights: S.weights.slice(),
+        signalSeq: S.signalSeq.slice(), finishedMs: S.finishedMs,
         hintsUsed: S.hintsUsed, hintTier: S.hintTier,
         moves: S.moves, elapsedBefore: elapsedMs(), dialog: S.dialog
       }));
@@ -739,7 +855,13 @@
       d.inv.every(id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(ITEMS, id)) &&
       isPlainObject(d.flags) &&
       Object.keys(d.flags).every(k => typeof d.flags[k] === 'boolean') &&
-      !d.flags.lampLit &&
+      // A lit lamp used to end the save; now it opens the epilogue, so a
+      // lit-lamp save resumes at the shutter instead of being discarded.
+      (d.signalSeq === undefined ||
+        (Array.isArray(d.signalSeq) && d.signalSeq.length <= 2 &&
+         d.signalSeq.every(v => v === 'short' || v === 'long'))) &&
+      (d.finishedMs === undefined ||
+        (typeof d.finishedMs === 'number' && isFinite(d.finishedMs) && d.finishedMs >= 0)) &&
       Array.isArray(d.lens) && d.lens.length === 3 &&
       d.lens.every(v => Number.isInteger(v) && v >= 0 && v <= 7) &&
       Number.isInteger(d.crankTurns) && d.crankTurns >= 0 && d.crankTurns <= 3 &&
@@ -770,6 +892,9 @@
     S.lens = d.lens.slice();
     S.crankTurns = d.crankTurns; S.hintsUsed = d.hintsUsed;
     S.weights = Array.isArray(d.weights) ? d.weights.slice() : [];
+    S.signalSeq = Array.isArray(d.signalSeq) ? d.signalSeq.slice() : [];
+    S.finishedMs = typeof d.finishedMs === 'number' ? d.finishedMs : 0;
+    if (S.flags.lampLit && !S.finishedMs) S.finishedMs = d.elapsedBefore;
     // Saves from before the watch room existed may already be standing
     // in the lamp room: grandfather the hatch open rather than strand
     // Miso above a door she never climbed through. Saves still downstairs
@@ -786,7 +911,9 @@
     S.fadeT0 = performance.now();
     S.hintTier = Object.assign({}, d.hintTier); S.moves = d.moves;
     S.elapsedBefore = d.elapsedBefore; S.startedAt = Date.now();
-    S.dialog = d.dialog || 'Miso picks up where she left off. The storm, rudely, waited.';
+    S.dialog = d.dialog || (S.flags.lampLit && !S.flags.signalDone
+      ? 'The lamp still burns and the ship still waits for her answer: short, short, long. The shutter is by the glass.'
+      : 'Miso picks up where she left off. The storm, rudely, waited.');
     return true;
   }
   function hasSave() { return parseSave() !== null; }
@@ -807,7 +934,8 @@
     toggleWeight, pullWinch, weightsTotal, lensRing,
     objective, nextHint, elapsedMs, rating, newGame, load, hasSave, save, say,
     tickToast, starsFound, achievementsEarned, ACHIEVEMENTS,
-    BOOK_ORDER, VALVE_ORDER, FLAG_ORDER, WEIGHT_STONES,
+    CLUES, clueFound, cluesFound, noteClue, signalPress, skipSignal,
+    BOOK_ORDER, VALVE_ORDER, FLAG_ORDER, WEIGHT_STONES, SIGNAL_ORDER,
     get stageIndex() { return stage(); }, get stageCount() { return STAGES.length; }
   };
 })();
