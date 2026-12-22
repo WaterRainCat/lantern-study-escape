@@ -1385,6 +1385,135 @@
     vignette(c, 0.5);
   }
 
+  // Title panorama: the whole night in one frame — lighthouse on the
+  // rocks, its beam sweeping a storm sea, the mail ship feeling for the
+  // harbour, rain slanting through it all. This is the first thing a
+  // player (or a reviewer) sees, so it earns the paint.
+  function drawTitleBackdrop(c, S, t) {
+    grad(c, 0, 0, W, H, [[0, '#0a1128'], [0.45, '#16264a'], [0.72, '#1d3557'], [1, '#0b1e30']]);
+    // moon + drifting cloud banks
+    glow(c, 1085, 105, 150, 'rgba(220,232,255,0.85)', 0.55);
+    c.fillStyle = '#eef3fd'; c.beginPath(); c.arc(1085, 105, 34, 0, 7); c.fill();
+    c.fillStyle = 'rgba(180,198,228,0.5)';
+    c.beginPath(); c.arc(1072, 94, 7, 0, 7); c.arc(1098, 118, 5, 0, 7); c.fill();
+    c.fillStyle = 'rgba(13,22,44,0.72)';
+    for (let i = 0; i < 5; i++) {
+      const cx = ((i * 330 + t * (9 + i * 3)) % (W + 360)) - 180;
+      c.beginPath(); c.ellipse(cx, 62 + i * 34, 150 - i * 12, 22 + i * 3, 0, 0, 7); c.fill();
+    }
+    // distant harbour lights, far right shore
+    for (let i = 0; i < 9; i++) {
+      const hx = 980 + i * 34, hy = 492 + (i % 3) * 9;
+      glow(c, hx, hy, 26, 'rgba(255,196,92,0.9)', 0.35 + 0.2 * Math.sin(t * 2 + i * 1.7));
+      c.fillStyle = '#ffd98a'; c.beginPath(); c.arc(hx, hy, 2.6, 0, 7); c.fill();
+    }
+    // sea
+    grad(c, 0, 500, W, H - 500, [[0, '#173a57'], [1, '#081a2c']]);
+    c.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const wy = 516 + i * 23, ph = t * (1.3 + i * 0.21) + i * 2.3;
+      c.strokeStyle = 'rgba(190,220,255,' + (0.34 - i * 0.022) + ')'; c.lineWidth = 2.4;
+      c.beginPath();
+      for (let px = 0; px <= W; px += 18) c.lineTo(px, wy + Math.sin(ph + px * 0.038) * 4.2);
+      c.stroke();
+    }
+    // moon path glittering on the water
+    const mr = rng(913);
+    for (let i = 0; i < 42; i++) {
+      const gx = 1010 + mr() * 170, gy = 512 + mr() * 190;
+      c.globalAlpha = 0.18 + 0.4 * Math.abs(Math.sin(t * 2.6 + i * 1.9));
+      c.fillStyle = '#dfe9fb'; c.fillRect(gx, gy, 9 + mr() * 22, 2);
+    }
+    c.globalAlpha = 1;
+    // the mail ship, red light blinking, riding the swell right of centre
+    const sx = 1015, sy = 478 + Math.sin(t * 0.85) * 5;
+    c.save(); c.translate(sx, sy); c.rotate(Math.sin(t * 0.85 + 0.6) * 0.028);
+    c.fillStyle = '#081120';
+    c.beginPath(); c.moveTo(-78, 0); c.lineTo(86, 0); c.lineTo(58, 26); c.lineTo(-52, 26); c.closePath(); c.fill();
+    c.fillRect(-6, -76, 7, 76); c.fillRect(30, -54, 6, 54); c.fillRect(-42, -20, 34, 20);
+    c.beginPath(); c.moveTo(3, -72); c.lineTo(3, -8); c.lineTo(46, -8); c.closePath();
+    c.fillStyle = 'rgba(226,234,248,0.88)'; c.fill();
+    c.beginPath(); c.moveTo(-4, -66); c.lineTo(-4, -10); c.lineTo(-36, -10); c.closePath();
+    c.fillStyle = 'rgba(190,205,232,0.7)'; c.fill();
+    const blink = Math.sin(t * 2.4) > 0.45;
+    glow(c, -56, -14, blink ? 44 : 16, 'rgba(255,90,80,0.95)', blink ? 0.85 : 0.35);
+    c.fillStyle = '#ff6b5e'; c.beginPath(); c.arc(-56, -14, 4.6, 0, 7); c.fill();
+    glow(c, 34, -20, 30, 'rgba(255,214,130,0.9)', 0.6);
+    c.fillStyle = '#ffd98a'; c.beginPath(); c.arc(34, -20, 3.6, 0, 7); c.fill();
+    c.restore();
+    // rocks the lighthouse stands on
+    c.fillStyle = '#141c2c';
+    c.beginPath();
+    c.moveTo(0, H); c.lineTo(0, 586); c.lineTo(90, 548); c.lineTo(180, 566);
+    c.lineTo(268, 540); c.lineTo(352, 584); c.lineTo(430, H); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(190,220,255,0.16)';
+    c.beginPath(); c.moveTo(90, 548); c.lineTo(180, 566); c.lineTo(150, 578); c.lineTo(66, 562); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(220,238,255,0.55)'; c.lineWidth = 2.6;
+    for (let i = 0; i < 4; i++) {
+      const wy = 592 + i * 26;
+      c.beginPath();
+      for (let px = 300; px <= 520; px += 16) c.lineTo(px, wy + Math.sin(t * 2 + px * 0.05 + i) * 3.6);
+      c.stroke();
+    }
+    // the tower: red-and-white bands, gallery, lamp room, keeper's cottage
+    const tx = 168;
+    c.save();
+    c.beginPath();
+    c.moveTo(tx - 52, 560); c.lineTo(tx - 34, 252); c.lineTo(tx + 34, 252); c.lineTo(tx + 52, 560);
+    c.closePath(); c.clip();
+    for (let i = 0; i < 6; i++) {
+      c.fillStyle = i % 2 ? '#a8322e' : '#e9e2d2';
+      c.fillRect(tx - 56, 252 + i * 52, 112, 52);
+    }
+    grad(c, tx - 56, 252, 112, 308, [[0, 'rgba(255,240,210,0.20)'], [0.5, 'rgba(0,0,0,0)'], [1, 'rgba(4,8,18,0.55)']], false);
+    c.restore();
+    c.fillStyle = '#232a3a'; rr(c, tx - 46, 232, 92, 14, 5); c.fill();
+    for (let i = 0; i < 7; i++) c.fillRect(tx - 42 + i * 14, 214, 3.4, 20);
+    // lamp room: tonight it burns only in Miso's intentions — a faint
+    // hopeful glow that swells as the beam sweeps past the viewer
+    const sweep = Math.sin(t * 0.42);
+    glow(c, tx, 192, 120, 'rgba(255,196,92,0.95)', 0.34 + 0.3 * Math.max(0, sweep));
+    c.fillStyle = 'rgba(255,214,130,0.92)'; rr(c, tx - 24, 168, 48, 46, 6); c.fill();
+    c.strokeStyle = '#232a3a'; c.lineWidth = 4; rr(c, tx - 24, 168, 48, 46, 6); c.stroke();
+    c.beginPath(); c.moveTo(tx, 168); c.lineTo(tx, 214); c.stroke();
+    c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(tx, 191, 9 + Math.sin(t * 7) * 1.4, 0, 7); c.fill();
+    c.fillStyle = '#1a2233';
+    c.beginPath(); c.moveTo(tx - 34, 168); c.lineTo(tx, 132); c.lineTo(tx + 34, 168); c.closePath(); c.fill();
+    // sweeping beam, two cones, additive over the storm
+    const ang = -0.18 + sweep * 0.5;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    [ang, ang + Math.PI].forEach(a => {
+      const bx = tx + Math.cos(a) * 980, by = 191 + Math.sin(a) * 980;
+      const bg = c.createLinearGradient(tx, 191, bx, by);
+      bg.addColorStop(0, 'rgba(255,224,150,0.34)'); bg.addColorStop(1, 'rgba(255,224,150,0)');
+      c.fillStyle = bg;
+      c.beginPath();
+      c.moveTo(tx, 191);
+      c.lineTo(bx + Math.cos(a + Math.PI / 2) * 120, by + Math.sin(a + Math.PI / 2) * 120);
+      c.lineTo(bx - Math.cos(a + Math.PI / 2) * 120, by - Math.sin(a + Math.PI / 2) * 120);
+      c.closePath(); c.fill();
+    });
+    c.restore();
+    // keeper's cottage at the tower foot, one window lit
+    c.fillStyle = '#1c2639'; rr(c, tx + 58, 492, 118, 72, 5); c.fill();
+    c.fillStyle = '#121a2a';
+    c.beginPath(); c.moveTo(tx + 48, 494); c.lineTo(tx + 117, 452); c.lineTo(tx + 186, 494); c.closePath(); c.fill();
+    glow(c, tx + 92, 524, 54, 'rgba(255,196,92,0.9)', 0.55);
+    c.fillStyle = '#ffd98a'; rr(c, tx + 80, 510, 24, 28, 3); c.fill();
+    c.strokeStyle = '#121a2a'; c.lineWidth = 3; rr(c, tx + 80, 510, 24, 28, 3); c.stroke();
+    c.beginPath(); c.moveTo(tx + 92, 510); c.lineTo(tx + 92, 538); c.stroke();
+    // slanting rain over everything
+    c.strokeStyle = 'rgba(200,222,255,0.34)'; c.lineWidth = 1.5;
+    const rrng = rng(4711);
+    c.beginPath();
+    for (let i = 0; i < 130; i++) {
+      const rx = rrng() * (W + 160) - 80, ry = (rrng() * H + t * (210 + rrng() * 160)) % H;
+      c.moveTo(rx, ry); c.lineTo(rx - 7, ry + 19);
+    }
+    c.stroke();
+    vignette(c, 0.42);
+  }
+
   function drawScene(c, S, t) {
     if (S.room === 'study') study(c, S, t);
     else if (S.room === 'kitchen') kitchen(c, S, t);
@@ -1395,5 +1524,5 @@
   }
 
   window.LS = window.LS || {};
-  window.LS.art = { drawScene, drawCat, lantern, brassStar, rr, glow, grad, W, H, FLOOR };
+  window.LS.art = { drawScene, drawTitleBackdrop, drawCat, lantern, brassStar, rr, glow, grad, W, H, FLOOR };
 })();

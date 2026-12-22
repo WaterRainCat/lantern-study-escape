@@ -133,10 +133,10 @@
   // ---- screens ---------------------------------------------------------------
   function drawTitle(t) {
     const S = G.S;
-    const keepRoom = S.room; S.room = 'study';
-    ART.drawScene(c, S, t);
-    S.room = keepRoom;
-    c.fillStyle = 'rgba(8,10,22,0.58)'; c.fillRect(0, 0, W, H);
+    // The whole night in one frame: tower, sweeping beam, storm sea,
+    // the ship's red light. The study can introduce itself in play.
+    ART.drawTitleBackdrop(c, S, t);
+    c.fillStyle = 'rgba(8,10,22,0.30)'; c.fillRect(0, 0, W, H);
     ART.glow(c, 640, 300, 520, 'rgba(255,176,66,0.55)', 0.35);
     ART.drawCat(c, 640, 512, t, 'awake');
     text('✦  A POINT-AND-CLICK ESCAPE ROOM  ✦', 640, 96, '600 16px Georgia, serif', '#c9d4ee', 'center');
@@ -153,9 +153,20 @@
       c.beginPath(); c.arc(sx, sy, 1.6, 0, 7); c.fill();
     }
     c.globalAlpha = 1;
-    wrap('The lamp died at 7:42. The keeper is ashore, the mail ship is feeling for the harbour through the storm — and the only soul on duty is a cat in a red scarf. Nine puzzles, five rooms, one matchbox — and five brass stars hidden for the cat who looks.',
+    wrap('The lamp died at 7:42. The keeper is ashore, the mail ship is feeling for the harbour through the storm — and the only soul on duty is a cat in a red scarf.',
       640, 292, 760, 25, 'italic 18.5px Georgia, serif', '#e6ecfa', 'center');
-    for (let i = 0; i < 5; i++) ART.brassStar(c, 560 + i * 40, 384, t + i * 0.7);
+    // the night at a glance, for a player deciding in five seconds
+    const chips = ['🗼 5 hand-painted rooms', '🧩 9 linked puzzles', '✦ 5 brass stars', '🔦 answer in light', '🐾 pet the cat'];
+    c.font = '600 14.5px Georgia, serif';
+    const chipWs = chips.map(s => c.measureText(s).width + 30);
+    let chipX = 640 - (chipWs.reduce((a, b) => a + b, 0) + (chips.length - 1) * 10) / 2;
+    chips.forEach((s, i) => {
+      c.fillStyle = 'rgba(14,16,30,0.78)'; rr(chipX, 338, chipWs[i], 34, 17); c.fill();
+      c.strokeStyle = 'rgba(242,193,78,0.55)'; c.lineWidth = 1.4; rr(chipX, 338, chipWs[i], 34, 17); c.stroke();
+      text(s, chipX + chipWs[i] / 2, 360, '600 14.5px Georgia, serif', '#f3e8cf', 'center');
+      chipX += chipWs[i] + 10;
+    });
+    for (let i = 0; i < 5; i++) ART.brassStar(c, 560 + i * 40, 396, t + i * 0.7);
     const hasSave = G.hasSave();
     const behindModal = !!S.modal;
     if (hasSave) {
@@ -166,10 +177,34 @@
     }
     button(500, 614, 130, 40, 'How to play', () => { AU.unlock(); S.modal = 'help'; S.modalFrom = 'title'; }, { fontSize: 15, disabled: behindModal });
     button(650, 614, 130, 40, '⚙ Access', () => { AU.unlock(); S.modal = 'settings'; }, { fontSize: 15, disabled: behindModal });
-    text('Mouse or touch · keys 1–9 items · H hint · J clue journal · ←/→ rooms · M mute · progress auto-saves',
+    text('Mouse or touch · H hint · J journal · P map · C pet Miso · ←/→ rooms · progress auto-saves',
       640, 692, '14.5px Georgia, serif', 'rgba(201,212,238,0.85)', 'center');
     if (S.modal === 'help') drawHelp();
     else if (S.modal === 'settings') drawSettings();
+  }
+
+  // A shareable result card: one click copies the night's report card
+  // as plain text, ready to paste anywhere cats are appreciated.
+  let copyLabel = '⧉  Copy result card';
+  function copyResultCard() {
+    const S = G.S, r = G.rating();
+    const card = '🗼 Miso’s Midnight Lighthouse — Grade ' + r.grade + ' (' + r.title + ')\n' +
+      '⏱ ' + fmtTime(G.elapsedMs()) + ' · 💡 ' + S.hintsUsed + ' hints · ✦ ' +
+      G.starsFound() + '/5 brass stars · 📓 ' + G.cluesFound() + '/' + G.CLUES.length + ' clues' +
+      (S.flags.signalDone ? ' · 🔦 answered in light (··—)' : '') +
+      ' · 🐾 petted ' + S.petCount + '×\n' +
+      'The lamp is lit and the mail ship is safe. Keeper-cat on duty. 🐱';
+    const done = ok => { copyLabel = ok ? '✓  Copied — paste it!' : '⧉  Copy result card'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(card).then(() => done(true), () => done(false));
+    } else {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = card; document.body.appendChild(ta);
+        ta.select(); done(document.execCommand('copy')); ta.remove();
+      } catch (e) { done(false); }
+    }
+    AU.click();
   }
 
   function drawWin(t) {
@@ -214,7 +249,7 @@
     text('Achievements  ' + earned.length + ' / ' + G.ACHIEVEMENTS.length, 710, 444,
       '600 14.5px Georgia, serif', '#c9d4ee', 'center');
     G.ACHIEVEMENTS.forEach((a, i) => {
-      const spacing = 52, x = 710 - (G.ACHIEVEMENTS.length - 1) * spacing / 2 + i * spacing;
+      const spacing = 46, x = 710 - (G.ACHIEVEMENTS.length - 1) * spacing / 2 + i * spacing;
       const got = !!S.flags[a.id];
       c.save();
       if (!got) c.globalAlpha = 0.28;
@@ -228,8 +263,14 @@
         text((got ? '✓ ' : '· ') + a.title, 710, 516, 'italic 14.5px Georgia, serif', '#f2c14e', 'center');
       }
     });
-    button(545, 522, 190, 42, '↻  Play again', () => { G.newGame(); }, { primary: true, fontSize: 16 });
-    button(755, 522, 170, 42, 'Title', () => { S.screen = 'title'; }, { fontSize: 16 });
+    // harbour-authority stamp, pressed at a cheerful angle
+    c.save(); c.translate(918, 150); c.rotate(-0.16);
+    c.strokeStyle = 'rgba(255,157,180,0.85)'; c.lineWidth = 3; rr(-86, -26, 172, 52, 10); c.stroke();
+    text('SHIP SAFE ✓', 0, 8, '700 21px Georgia, serif', 'rgba(255,183,199,0.95)', 'center');
+    c.restore();
+    button(462, 522, 176, 42, '↻  Play again', () => { G.newGame(); }, { primary: true, fontSize: 16 });
+    button(650, 522, 196, 42, copyLabel, () => copyResultCard(), { fontSize: 15 });
+    button(858, 522, 110, 42, 'Title', () => { S.screen = 'title'; }, { fontSize: 16 });
   }
 
   function drawHelp() {
@@ -240,10 +281,10 @@
       '•  Click (or tap) glowing hotspots to look, take, open and use. Miso pads over to whatever you click.',
       '•  Items collect in the tray below: click to select & read, click again to use on the spot, or click a hotspot to use it there. Carrying the right item and clicking the right place also just works.',
       '•  Every clue lives in the rooms — logbook, painting, chalk, signal chart — and every clue Miso reads is kept in her journal (J / Clues button). Nothing needs guessing.',
-      '•  Five brass stars glint, one per room, and eleven achievements mark the night — the last two for keeping every clue and answering the ship in light. Stars and the signal sweeten your grade.',
-      '•  Stuck? H (or Hint) gives three tiers, nudge to plain answer. The objective line always says what “now” is.',
+      '•  Five brass stars glint, one per room, and twelve achievements mark the night — keeping every clue, answering the ship in light, and petting Miso five times among them. Stars and the signal sweeten your grade.',
+      '•  The keeper’s map (P / Map button) shows every room’s work at a glance and pads Miso straight to any room she has opened. Stuck? H gives three hint tiers, nudge to plain answer — and petting Miso (C / 🐾 button) restores morale and refocuses her ears on what is next.',
       '•  When the lamp burns, the night is not quite over: flash the signal shutter short, short, long and answer the mail ship. (Or let the beam speak; she still comes home.)',
-      '•  Keys: 1–9 item · H hint · J journal · ←/→ rooms · Esc close · M mute. ⚙ Access sets big text, high contrast, reduced motion.',
+      '•  Keys: 1–9 item · H hint · J journal · P map · C pet Miso · ←/→ rooms · Esc close · M mute. ⚙ Access sets big text, high contrast, reduced motion.',
       '•  Progress auto-saves. The clock is only for your grade — Miso never truly runs out of night.'
     ];
     let y = 148;
@@ -527,6 +568,57 @@
     });
     button(565, big ? 544 : 506, 150, 42, 'Close  (J)', () => { G.S.modal = null; AU.page(); }, { primary: true });
   }
+  // The keeper's map: the tower top-to-bottom, each room's work ticked
+  // off, its brass star found or still glinting. Opened rooms are one
+  // click away; locked ones say plainly what keeps them shut.
+  function drawMap(t) {
+    c.fillStyle = 'rgba(6,8,18,0.66)'; c.fillRect(0, 0, W, H);
+    panel(150, 36, 980, 560);
+    text('🗺  The Keeper’s Map', 640, 88, '700 32px Georgia, serif', '#fdf3d8', 'center');
+    text('Every room’s work at a glance — click Go and Miso pads straight there. Locked rooms keep their secrets until their puzzle gives way.',
+      640, 116, 'italic ' + fs(14.5) + 'px Georgia, serif', '#c9d4ee', 'center');
+    const rooms = G.roomProgress();
+    // tower spine down the left, lamp at the top
+    c.strokeStyle = 'rgba(242,193,78,0.4)'; c.lineWidth = 3; c.setLineDash([2, 8]); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(212, 162); c.lineTo(212, 466); c.stroke(); c.setLineDash([]);
+    rooms.forEach((room, i) => {
+      const y = 128 + i * 76, done = room.tasks.every(x => x.done);
+      c.fillStyle = room.current ? '#f2c14e' : (done ? '#9fe8d8' : 'rgba(201,212,238,0.5)');
+      c.beginPath(); c.arc(212, y + 34, room.current ? 9 : 6.5, 0, 7); c.fill();
+      c.save();
+      if (!room.unlocked) c.globalAlpha = 0.62;
+      c.fillStyle = room.current ? 'rgba(242,193,78,0.16)' : 'rgba(255,240,210,0.05)';
+      rr(238, y, 804, 68, 13); c.fill();
+      c.strokeStyle = room.current ? '#f2c14e' : (done ? 'rgba(159,232,216,0.65)' : 'rgba(201,212,238,0.35)');
+      c.lineWidth = room.current ? 2.4 : 1.5; rr(238, y, 804, 68, 13); c.stroke();
+      text(room.icon, 272, y + 44, '27px Georgia, serif', '#fdf3d8', 'center');
+      text(room.name + (room.current ? '  · Miso is here' : ''), 302, y + 30,
+        '700 ' + fs(17.5) + 'px Georgia, serif', room.current ? '#f2c14e' : '#fdf3d8');
+      const taskLine = room.unlocked
+        ? room.tasks.map(x => (x.done ? '✓ ' : '○ ') + x.label).join('   ·   ')
+        : '🔒 ' + room.lockedNote;
+      text(taskLine, 302, y + 55, fs(13.5) + 'px Georgia, serif',
+        done && room.unlocked ? '#9fe8d8' : '#b9c6e4');
+      // brass star: gold when found, a pale outline still glinting
+      c.save();
+      if (!room.star) c.globalAlpha = 0.4;
+      c.translate(892, y + 28); c.scale(0.6, 0.6);
+      ART.brassStar(c, 0, 0, room.star ? t : 1.2);
+      c.restore();
+      text(room.star ? 'star ✓' : 'star ?', 892, y + 62, '11.5px Georgia, serif',
+        room.star ? '#f2c14e' : '#8fa0c4', 'center');
+      c.restore();
+      if (room.unlocked && !room.current) {
+        button(948, y + 14, 82, 40, 'Go →', () => { AU.click(); G.travelTo(room.id); },
+          { primary: true, fontSize: 15 });
+      } else if (room.current) {
+        text('🐾 here', 989, y + 40, '600 14px Georgia, serif', '#f2c14e', 'center');
+      } else {
+        text('locked', 989, y + 40, 'italic 14px Georgia, serif', '#8fa0c4', 'center');
+      }
+    });
+    button(565, 516, 150, 42, 'Close  (P)', () => { G.S.modal = null; AU.page(); }, { primary: true });
+  }
   function drawSignal(t) {
     const S = G.S;
     c.fillStyle = 'rgba(6,8,18,0.45)'; c.fillRect(0, 0, W, 600);
@@ -590,6 +682,23 @@
     S.bursts.forEach(b => {
       const p = (now - b.t0) / 1100;
       c.save();
+      if (b.kind === 'heart') {
+        // petting Miso: little hearts float up and fade
+        for (let i = 0; i < 9; i++) {
+          const hx = b.x + Math.sin(i * 2.4) * 46 + Math.sin(p * 5 + i) * 7;
+          const hy = b.y - p * (74 + (i % 4) * 22) - (i % 3) * 12;
+          const s = (7 + (i % 3) * 2.6) * (0.6 + p * 0.55);
+          c.globalAlpha = (1 - p) * 0.95;
+          c.fillStyle = i % 3 ? '#ff9db4' : '#ffc2d1';
+          c.beginPath();
+          c.moveTo(hx, hy + s * 0.9);
+          c.bezierCurveTo(hx - s * 1.25, hy, hx - s * 0.55, hy - s, hx, hy - s * 0.32);
+          c.bezierCurveTo(hx + s * 0.55, hy - s, hx + s * 1.25, hy, hx, hy + s * 0.9);
+          c.fill();
+        }
+        c.restore();
+        return;
+      }
       for (let i = 0; i < 26; i++) {
         const a = i * 2.39996, dist = 18 + p * (86 + (i % 5) * 17);
         const px = b.x + Math.cos(a) * dist;
@@ -703,6 +812,7 @@
     else if (S.modal === 'hint') drawHint();
     else if (S.modal === 'help') drawHelp();
     else if (S.modal === 'journal') drawJournal();
+    else if (S.modal === 'map') drawMap(t);
     else if (S.modal === 'signal') drawSignal(t);
     else if (S.modal === 'settings') drawSettings();
     // room-transition fade: the storm blinks, and Miso is elsewhere
@@ -728,28 +838,30 @@
     // little before ever truncating, so big-text players read it whole
     let obj = G.objective(), objSize = fs(15.5);
     c.font = 'italic ' + objSize + 'px Georgia, serif';
-    while (c.measureText(obj).width > 540 && objSize > 12.5) {
+    while (c.measureText(obj).width > 478 && objSize > 12.5) {
       objSize -= 0.6; c.font = 'italic ' + objSize + 'px Georgia, serif';
     }
-    while (c.measureText(obj).width > 540 && obj.length > 10) obj = obj.slice(0, -2);
+    while (c.measureText(obj).width > 478 && obj.length > 10) obj = obj.slice(0, -2);
     if (obj !== G.objective()) obj += '…';
-    text(obj, 488, 30, 'italic ' + objSize + 'px Georgia, serif', settings.contrast ? '#ffffff' : '#c9d4ee', 'center');
+    text(obj, 466, 30, 'italic ' + objSize + 'px Georgia, serif', settings.contrast ? '#ffffff' : '#c9d4ee', 'center');
     // progress pips: one per stage of the night, filled as Miso advances
     const total = G.stageCount, cur = S.flags.lampLit ? total : G.stageIndex;
     for (let i = 0; i < total; i++) {
-      const px = 488 - (total - 1) * 9 + i * 18;
+      const px = 466 - (total - 1) * 9 + i * 18;
       c.fillStyle = i < cur ? '#f2c14e' : (i === cur ? 'rgba(255,233,168,0.95)' : 'rgba(201,212,238,0.32)');
       c.beginPath(); c.arc(px, 44, i === cur ? 3.6 : 2.7, 0, 7); c.fill();
     }
-    text('✦ ' + G.starsFound() + '/5', 796, 34, '600 16px Georgia, serif', '#f2c14e', 'center');
-    text('⏱ ' + fmtTime(G.elapsedMs()), 862, 34, '600 18px Georgia, serif', '#f2c14e', 'center');
+    text('✦ ' + G.starsFound() + '/5', 742, 34, '600 16px Georgia, serif', '#f2c14e', 'center');
+    text('⏱ ' + fmtTime(G.elapsedMs()), 800, 34, '600 17px Georgia, serif', '#f2c14e', 'center');
     // While a puzzle modal is open the top bar steps aside (Sound stays
     // live): Hint/Help must not yank the modal away mid-puzzle.
-    button(912, 8, 86, 36, '📓 Clues ' + G.cluesFound() + '/' + G.CLUES.length,
-      () => { S.modal = 'journal'; AU.page(); }, { fontSize: 13.5, disabled: !!S.modal });
-    button(1004, 8, 78, 36, '💡 Hint', () => { S.modalData = G.nextHint(); S.modal = 'hint'; AU.click(); }, { fontSize: 14.5, disabled: !!S.modal });
-    button(1088, 8, 86, 36, AU.muted ? '🔇 Muted' : '🔊 Sound', () => { AU.unlock(); AU.toggleMute(); }, { fontSize: 14.5 });
-    button(1180, 8, 86, 36, '? Help', () => { S.modal = 'help'; AU.click(); }, { fontSize: 14.5, disabled: !!S.modal });
+    button(834, 8, 64, 36, '🗺 Map',
+      () => { S.modal = 'map'; AU.page(); }, { fontSize: 13.5, disabled: !!S.modal });
+    button(902, 8, 92, 36, '📓 Clues ' + G.cluesFound() + '/' + G.CLUES.length,
+      () => { S.modal = 'journal'; AU.page(); }, { fontSize: 13, disabled: !!S.modal });
+    button(998, 8, 72, 36, '💡 Hint', () => { S.modalData = G.nextHint(); S.modal = 'hint'; AU.click(); }, { fontSize: 14, disabled: !!S.modal });
+    button(1074, 8, 86, 36, AU.muted ? '🔇 Muted' : '🔊 Sound', () => { AU.unlock(); AU.toggleMute(); }, { fontSize: 14 });
+    button(1164, 8, 102, 36, '? Help', () => { S.modal = 'help'; AU.click(); }, { fontSize: 14, disabled: !!S.modal });
   }
 
   function drawDialogAndTray(t) {
@@ -760,9 +872,13 @@
     c.fillStyle = g; c.fillRect(0, 600, W, 64);
     c.fillStyle = 'rgba(242,193,78,0.55)'; c.fillRect(0, 600, W, 1.6);
     text('MISO', 22, 622, '700 13px Georgia, serif', '#f2c14e');
-    const long = S.dialog.length > (settings.bigText ? 140 : 185);
-    wrap(S.dialog, 22, long ? 640 : 646, 1220, long ? fs(17) : fs(19),
+    const long = S.dialog.length > (settings.bigText ? 128 : 168);
+    wrap(S.dialog, 22, long ? 640 : 646, 1096, long ? fs(17) : fs(19),
       fs(long ? 13.5 : 16) + 'px Georgia, serif', settings.contrast ? '#ffffff' : '#f3ecd9');
+    // Petting Miso is always available (except mid-puzzle): morale,
+    // hearts, and her ears swivelling back to the objective.
+    button(1136, 610, 130, 44, '🐾 Pet Miso' + (S.petCount ? ' ×' + S.petCount : ''),
+      () => { AU.unlock(); G.petMiso(); }, { fontSize: 14, disabled: !!S.modal });
     // inventory tray
     c.fillStyle = '#14111f'; c.fillRect(0, 664, W, 56);
     c.fillStyle = 'rgba(242,193,78,0.35)'; c.fillRect(0, 664, W, 1.4);
@@ -849,6 +965,10 @@
     if ((ev.key === 'j' || ev.key === 'J') && (!S.modal || S.modal === 'journal')) {
       S.modal = S.modal === 'journal' ? null : 'journal'; AU.page(); return;
     }
+    if ((ev.key === 'p' || ev.key === 'P') && (!S.modal || S.modal === 'map')) {
+      S.modal = S.modal === 'map' ? null : 'map'; AU.page(); return;
+    }
+    if ((ev.key === 'c' || ev.key === 'C') && !S.modal) { G.petMiso(); return; }
     if (S.modal) return;
     if (ev.key === 'h' || ev.key === 'H') { S.modalData = G.nextHint(); S.modal = 'hint'; return; }
     if (/^[1-9]$/.test(ev.key)) {
@@ -874,9 +994,10 @@
     const S = G.S;
     S.elapsedBefore = 272000; S.startedAt = Date.now();
     if (shot === '1') {
-      S.room = 'study'; S.catX = S.catTargetX = 560;
-      G.say('Midnight. The lamp died at 7:42 and the mail ship is feeling for the harbour through the storm. One cat remains on duty. Start with the desk, the logbook, the clock.');
-      mouse = { x: 245, y: 520 };
+      // the title panorama itself: tower, sweeping beam, ship, Miso
+      S.screen = 'title'; S.room = 'study'; S.catX = S.catTargetX = 640;
+      try { localStorage.removeItem('miso-lighthouse-save-v1'); } catch (e) { /* ignore */ }
+      mouse = { x: 640, y: 574 };
     } else if (shot === '2') {
       S.room = 'kitchen'; S.catX = S.catTargetX = 700;
       S.inv = ['matches', 'cloth', 'crank'];
@@ -887,9 +1008,10 @@
       S.room = 'watch'; S.catX = S.catTargetX = 512;
       S.inv = ['matches', 'cloth', 'crank', 'lantern_lit', 'oilcan_full', 'wick'];
       S.weights = [3];
-      Object.assign(S.flags, { drawerOpen: true, matchesTaken: true, bookcaseOpen: true, crankTaken: true, lanternTaken: true, lanternLit: true, fishTaken: true, gullGone: true, ironKeyTaken: true, oilCanTaken: true, valvesSolved: true, wickCrateOpen: true, wickTaken: true, lampDoorOpen: true, star_study: true, star_kitchen: true, clue_clock: true, clue_logbook: true, clue_painting: true, clue_gull: true, clue_chalk: true });
-      G.say('Every clue Miso reads is kept in her journal — the clock, the painting, the chalk — so the watch room’s chart is the only wall she still has to read in person.');
-      S.modal = 'journal';
+      Object.assign(S.flags, { drawerOpen: true, matchesTaken: true, bookcaseOpen: true, crankTaken: true, clothTaken: true, lanternTaken: true, lanternLit: true, fishTaken: true, gullGone: true, ironKeyTaken: true, oilCanTaken: true, valvesSolved: true, wickCrateOpen: true, wickTaken: true, lampDoorOpen: true, star_study: true, star_kitchen: true, visited_study: true, visited_kitchen: true, visited_cellar: true, visited_watch: true, clue_clock: true, clue_logbook: true, clue_painting: true, clue_gull: true, clue_chalk: true });
+      S.petCount = 3;
+      G.say('The keeper’s map: every room’s work ticked off, stars found or still glinting — and Miso pads straight to any room she has opened.');
+      S.modal = 'map';
       mouse = { x: 470, y: 300 };
     } else if (shot === '4') {
       S.room = 'lamp'; S.catX = S.catTargetX = 380;
@@ -910,6 +1032,7 @@
   window.__solve = function () {
     G.newGame();
     const steps = [
+      () => { for (let i = 0; i < 5; i++) G.petMiso(); },
       () => G.act('logbook'), () => { G.S.modal = null; },
       () => G.act('drawer'), () => { G.codeDigit('7'); G.codeDigit('4'); G.codeDigit('2'); },
       () => G.act('drawer'), () => G.act('fireplace'), () => G.act('rug'), () => G.act('rug'),

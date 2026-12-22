@@ -4,19 +4,26 @@
 [![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/WaterRainCat/lantern-study-escape/rank.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 [![reward](https://make.fun/badge/best-escape-room-game-20261221-1600/WaterRainCat/lantern-study-escape/reward.svg)](https://make.fun/bounty/best-escape-room-game-20261221-1600?utm_source=github&utm_medium=readme&utm_campaign=best-escape-room-game-20261221-1600)
 
-A point-and-click escape room for the desktop browser. The lighthouse lamp
-died at **7:42**, the keeper is ashore, and the mail ship is feeling for the
-harbour through a midnight storm — past the reef, in the dark. The only soul
-left on duty is **Miso**, the keeper's cat: star on her forehead, red scarf,
-strong opinions about seagulls. Five hand-painted rooms, nine linked
-puzzles, one soaked matchbox — and five little brass stars hidden, one in
-each room, for the cat who looks. Relight the great lamp before the ship
-finds the rocks — then work the signal shutter and **answer her in light:
-short, short, long**. Pure static files, no network, no libraries: every room is drawn
-procedurally on a 2D canvas and every sound — rain, thunder, locks, the
-gull, the lamp catching — is synthesised with WebAudio.
+**The lamp died at 7:42. The keeper is ashore. The mail ship is feeling
+for the harbour through a midnight storm — and the only soul on duty is a
+cat in a red scarf.** 🐱🗼
 
-![The keeper's study at midnight: painting, bookcase, stopped clock, embers, and Miso on duty](screenshots/1-study.jpg)
+A point-and-click escape room for the desktop browser. You are **Miso**,
+the keeper's cat: star on her forehead, strong opinions about seagulls.
+**Five hand-painted rooms, nine linked puzzles, one soaked matchbox** —
+bribe a gull in fish, dry your matches at the embers, read signal flags,
+balance a counterweight to exactly eight stone — then relight the great
+lamp before the ship finds the rocks, and work the signal shutter to
+**answer her in light: short, short, long**. Five brass stars glint, one
+per room, for the cat who looks; twelve achievements mark the night
+(yes, one is for petting Miso). A keeper's map tracks every room's work
+and pads you straight back to opened rooms; a clue journal keeps every
+clue she reads. Pure static files, no network, no libraries: every room
+— and the title panorama, beam sweeping the storm sea — is drawn
+procedurally on a 2D canvas, and every sound (rain, thunder, locks, the
+gull, the lamp catching, Miso's purr) is synthesised with WebAudio.
+
+![Title panorama: the lighthouse on its rocks, beam sweeping a storm sea, the mail ship's red light blinking — and Miso, on duty](screenshots/1-study.jpg)
 
 ## The night, room by room
 
@@ -39,7 +46,7 @@ gull, the lamp catching — is synthesised with WebAudio.
    burns, the brass **signal shutter** for the playable epilogue.
 
 ![The kitchen: a seagull with the iron key, regarding Miso the way bankers regard weather](screenshots/2-gull.jpg)
-![Miso's clue journal over the watch room: every clue she has read, kept safe](screenshots/3-watch.jpg)
+![The keeper's map over the watch room: every room's work ticked off, brass stars found or still glinting, one click to pad back](screenshots/3-watch.jpg)
 ![Answer in light: the lamp relit, the shutter mid-signal — short, short, long](screenshots/4-lamp-lit.jpg)
 
 ## How it plays
@@ -64,11 +71,20 @@ gull, the lamp catching — is synthesised with WebAudio.
   watch the beam flash and hear her answer, bell and horn and green
   lamp. (Or let the steady beam speak for itself; she still comes home,
   but the achievement and the grade bonus stay unclaimed.)
-- **Five brass stars + eleven achievements.** One star glints in each
+- **The keeper's map** (`P` or the Map button): the whole tower at a
+  glance — each room's tasks ticked off, its brass star found or still
+  glinting, locked rooms saying plainly what keeps them shut — and one
+  click pads Miso straight to any room she has already opened, so
+  backtracking for a lens cloth is a click, not a trek.
+- **Pet Miso** (`C` or the 🐾 button): hearts, a synthesised purr, and
+  her ears swivelling back to whatever the night needs next. Five pets
+  earn *Certified Good Cat*. Morale is a mechanic.
+- **Five brass stars + twelve achievements.** One star glints in each
   room for the cat who looks, and the night's best moments — negotiating
   with the gull, reading the flags, balancing the counterweight, keeping
   every clue, answering in light — earn named achievements, shown on the
-  victory screen.
+  victory screen beside a *SHIP SAFE* stamp and a one-click **result
+  card** to copy and share your grade.
 - **Three-tier hints** (`H` or the Hint button): a nudge, then a pointer,
   then the plain answer. The objective line always says what "now" is,
   and progress pips under it track the night stage by stage.
@@ -109,6 +125,8 @@ bring her home.
 | `1`–`9` | Select / examine inventory item |
 | `H` | Hint (three tiers) |
 | `J` | Clue journal |
+| `P` | Keeper's map (progress + fast travel) |
+| `C` | Pet Miso |
 | `S` / `L` | Short / long flash (signal epilogue) |
 | `←` `→` `↑` `↓` | Move between rooms (study ⇄ kitchen ⇄ cellar, study ⇄ watch ⇄ lamp) |
 | `Esc` | Close puzzle / deselect |

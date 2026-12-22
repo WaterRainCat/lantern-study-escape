@@ -93,6 +93,8 @@
       tone(1046, 0.6, 'triangle', 0.12, null, 0.86);
     },
     star() { [1318, 1568, 2093].forEach((f, i) => tone(f, 0.34, 'sine', 0.09, null, i * 0.07)); },
+    // A soft two-note chime under the purr when Miso is petted.
+    heart() { tone(880, 0.22, 'sine', 0.07); tone(1175, 0.3, 'sine', 0.06, null, 0.1); },
     // The signal shutter: a clack, then the beam's bright hum — short
     // flash, short flash, long held light. The ship answers lower.
     flash(long) {

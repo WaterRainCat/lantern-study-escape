@@ -51,7 +51,7 @@
       signalFlashUntil: 0,      // performance.now() until the shutter flash fades
       settings: { bigText: false, contrast: false, reducedMotion: false },
       dialog: '', dialogQueue: [],
-      hintsUsed: 0, hintTier: {}, moves: 0,
+      hintsUsed: 0, hintTier: {}, moves: 0, petCount: 0,
       startedAt: 0, elapsedBefore: 0, finishedMs: 0,
       catX: 640, catTargetX: 640,
       modal: null,               // code | books | valves | flags | weights | lens | logbook | hint | help | journal | signal | settings
@@ -80,8 +80,8 @@
   }
   // A little shower of sparks where a puzzle just gave way. main.js
   // animates and prunes these; game.js only says where and what colour.
-  function burst(x, y, color) {
-    S.bursts.push({ x: x, y: y, t0: performance.now(), color: color || '#ffd98a' });
+  function burst(x, y, color, kind) {
+    S.bursts.push({ x: x, y: y, t0: performance.now(), color: color || '#ffd98a', kind: kind || 'spark' });
     if (S.bursts.length > 6) S.bursts.shift();
   }
 
@@ -99,7 +99,8 @@
     { id: 'ach_stars',   icon: '✦',  title: 'Five Brass Stars' },
     { id: 'ach_journal', icon: '📓', title: 'Every Clue Kept' },
     { id: 'ach_lamp',    icon: '🗼', title: 'Keeper of the Light' },
-    { id: 'ach_signal',  icon: '🔦', title: 'Answer in Light' }
+    { id: 'ach_signal',  icon: '🔦', title: 'Answer in Light' },
+    { id: 'ach_pet',     icon: '🐾', title: 'Certified Good Cat' }
   ];
   // ---- clue journal ---------------------------------------------------------
   // Every clue Miso actually reads is kept here (flags clue_*), so a player
@@ -274,11 +275,82 @@
   const ROOM_NAMES = { study: 'The Keeper’s Study', kitchen: 'The Kitchen', cellar: 'The Cellar', watch: 'The Watch Room', lamp: 'The Lamp Room' };
   function goRoom(room, line) {
     S.room = room; S.moves++; S.modal = null;
+    S.flags['visited_' + room] = true;
     S.fadeT0 = performance.now();   // main.js fades the new room in
     A().step();
     if (A().setRain) A().setRain(room === 'lamp' ? 0.085 : room === 'watch' ? 0.07 : room === 'cellar' ? 0.028 : 0.05);
     say(line || ('Miso pads into ' + ROOM_NAMES[room].toLowerCase() + '.'));
     save();
+  }
+
+  // ---- keeper's map + Miso herself -----------------------------------------
+  // The map (P) shows every room's work at a glance — tasks ticked, star
+  // found or still glinting — and lets Miso pad straight to any room she
+  // has already opened, so backtracking for a cloth is one click, not a
+  // trek. Locked rooms say what keeps them shut; nothing teleports past
+  // a puzzle that has not been solved yet.
+  function roomUnlocked(room) {
+    const f = S.flags;
+    if (room === 'study' || room === 'kitchen') return true;
+    if (room === 'cellar') return !!f.visited_cellar;
+    if (room === 'watch') return !!f.lampDoorOpen;
+    if (room === 'lamp') return !!f.hatchOpen;
+    return false;
+  }
+  function roomProgress() {
+    const f = S.flags;
+    const defs = [
+      ['lamp', '🔭', [['Lens clean & aligned', f.lensClean && f.lensAligned],
+                      ['Lamp lit', f.lampLit], ['Ship answered ··—', f.signalDone]],
+       'The iron hatch is shut — eight stone and a winch.'],
+      ['watch', '🚩', [['Flag locker opened', f.signalOpen], ['Hatch raised', f.hatchOpen]],
+       'The stair door is locked. A gull has the key.'],
+      ['study', '🕰', [['Drawer opened (7:42)', f.drawerOpen],
+                       ['Secret shelf found', f.bookcaseOpen], ['Lens cloth taken', f.clothTaken]],
+       ''],
+      ['kitchen', '🪶', [['Lantern lit', f.lanternLit], ['Gull negotiated', f.gullGone],
+                         ['Oil can taken', f.oilCanTaken]],
+       ''],
+      ['cellar', '🎡', [['Valves sea→sun→rose', f.valvesSolved],
+                        ['Oil can filled', f.lampOiled || has('oilcan_full')],
+                        ['New wick taken', f.wickTaken || f.wickIn]],
+       'Pitch dark — Miso needs the lit lantern first.']
+    ];
+    return defs.map(d => ({
+      id: d[0], icon: d[1], name: ROOM_NAMES[d[0]],
+      current: S.room === d[0], unlocked: roomUnlocked(d[0]),
+      visited: !!f['visited_' + d[0]], star: !!f['star_' + d[0]],
+      tasks: d[2].map(t => ({ label: t[0], done: !!t[1] })),
+      lockedNote: d[3]
+    }));
+  }
+  function travelTo(room) {
+    if (room === S.room || !roomUnlocked(room)) return false;
+    S.catTargetX = 640; S.catX = 640;
+    goRoom(room, 'Miso pads the familiar way to ' + ROOM_NAMES[room].toLowerCase() +
+      ' — she knows every stair of this tower by paw now.');
+    return true;
+  }
+  // Petting Miso is a mechanic, not a decoration: she purrs, hearts rise,
+  // and between pets she glances at whatever the night needs next. Five
+  // pets certify what the keeper always knew.
+  const PET_LINES = [
+    'Miso leans into the scratch behind her ears, eyes half shut. The storm can wait exactly four seconds.',
+    'A purr like a small engine starting. “Yes,” her tail says. “This. Then heroics.”',
+    'Miso headbutts the offered paw, red scarf askew, star-mark bright. Morale: restored.',
+    'She rolls, shows one (1) belly, and retracts the offer before it can be accepted. Professional.',
+    'Purrs, loud enough to argue with the rain. Somewhere, a keeper ashore feels briefly less worried and does not know why.'
+  ];
+  function petMiso() {
+    S.petCount++;
+    if (A().purr) A().purr();
+    if (A().heart) A().heart();
+    burst(S.catX, 512, '#ff9db4', 'heart');
+    if (S.petCount === 5) unlock('ach_pet');
+    const line = PET_LINES[(S.petCount - 1) % PET_LINES.length];
+    say(line + ' Then her ears swivel back to business: ' + objective());
+    save();
+    return S.petCount;
   }
 
   // ---- hotspots ---------------------------------------------------------------
@@ -832,7 +904,7 @@
         room: S.room, inv: S.inv, flags: S.flags, lens: S.lens,
         crankTurns: S.crankTurns, weights: S.weights.slice(),
         signalSeq: S.signalSeq.slice(), finishedMs: S.finishedMs,
-        hintsUsed: S.hintsUsed, hintTier: S.hintTier,
+        hintsUsed: S.hintsUsed, hintTier: S.hintTier, petCount: S.petCount,
         moves: S.moves, elapsedBefore: elapsedMs(), dialog: S.dialog
       }));
     } catch (e) { /* private mode: play on without saving */ }
@@ -858,7 +930,9 @@
       // A lit lamp used to end the save; now it opens the epilogue, so a
       // lit-lamp save resumes at the shutter instead of being discarded.
       (d.signalSeq === undefined ||
-        (Array.isArray(d.signalSeq) && d.signalSeq.length <= 2 &&
+        // length 3 is the completed answer, saved in the breath before
+        // the victory screen — rejecting it would eat the whole night.
+        (Array.isArray(d.signalSeq) && d.signalSeq.length <= 3 &&
          d.signalSeq.every(v => v === 'short' || v === 'long'))) &&
       (d.finishedMs === undefined ||
         (typeof d.finishedMs === 'number' && isFinite(d.finishedMs) && d.finishedMs >= 0)) &&
@@ -871,6 +945,7 @@
          d.weights.every(v => WEIGHT_STONES.indexOf(v) >= 0) &&
          d.weights.filter((v, i) => d.weights.indexOf(v) === i).length === d.weights.length)) &&
       isNonNegInt(d.hintsUsed) && isNonNegInt(d.moves) &&
+      (d.petCount === undefined || isNonNegInt(d.petCount)) &&
       typeof d.elapsedBefore === 'number' && isFinite(d.elapsedBefore) && d.elapsedBefore >= 0 &&
       isPlainObject(d.hintTier) &&
       Object.keys(d.hintTier).every(k => /^\d+$/.test(k) &&
@@ -910,6 +985,16 @@
     }
     S.fadeT0 = performance.now();
     S.hintTier = Object.assign({}, d.hintTier); S.moves = d.moves;
+    S.petCount = isNonNegInt(d.petCount) ? d.petCount : 0;
+    // Older saves predate the keeper's map: infer visited rooms from the
+    // work already done in them, so fast travel opens exactly where the
+    // player has genuinely been — never further.
+    S.flags.visited_study = true;
+    S.flags['visited_' + S.room] = true;
+    if (S.flags.fishTaken || S.flags.lanternTaken || S.flags.gullGone) S.flags.visited_kitchen = true;
+    if (S.flags.valvesSolved || S.flags.wickTaken) S.flags.visited_cellar = true;
+    if (S.flags.lampDoorOpen) S.flags.visited_watch = true;
+    if (S.flags.hatchOpen) S.flags.visited_lamp = true;
     S.elapsedBefore = d.elapsedBefore; S.startedAt = Date.now();
     S.dialog = d.dialog || (S.flags.lampLit && !S.flags.signalDone
       ? 'The lamp still burns and the ship still waits for her answer: short, short, long. The shutter is by the glass.'
@@ -920,6 +1005,7 @@
   function newGame() {
     S = freshState();
     S.screen = 'play'; S.startedAt = Date.now();
+    S.flags.visited_study = true;
     S.fadeT0 = performance.now();
     try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
     say('Midnight. The storm took the lamp at 7:42, the keeper is ashore, and the mail ship is feeling for the harbour through the dark. One cat remains on duty. That would be Miso. Click the glowing places — start with the desk, the logbook, the clock.');
@@ -935,6 +1021,7 @@
     objective, nextHint, elapsedMs, rating, newGame, load, hasSave, save, say,
     tickToast, starsFound, achievementsEarned, ACHIEVEMENTS,
     CLUES, clueFound, cluesFound, noteClue, signalPress, skipSignal,
+    roomProgress, travelTo, petMiso,
     BOOK_ORDER, VALVE_ORDER, FLAG_ORDER, WEIGHT_STONES, SIGNAL_ORDER,
     get stageIndex() { return stage(); }, get stageCount() { return STAGES.length; }
   };
